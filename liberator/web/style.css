@@ -1,0 +1,133 @@
+/* LIBERATOR — typewriter on black. One face, one colour, inversion for emphasis. */
+:root {
+  --ink: #000;
+  --paper: #fff;
+  --ribbon: #8a8a8a;   /* secondary text: a worn ribbon */
+  --hair: #3a3a3a;     /* rules */
+  --face: "Courier Prime", "Courier New", Courier, monospace;
+  --col: 72ch;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--ink); color: var(--paper); }
+body {
+  font-family: var(--face); font-size: 15px; line-height: 1.6;
+  text-transform: lowercase; font-variant-ligatures: none;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--paper); color: var(--ink); }
+:focus-visible { outline: 1px dashed var(--paper); outline-offset: 3px; }
+button, input, select { font: inherit; color: inherit; text-transform: inherit; }
+.dim { color: var(--ribbon); }
+
+/* ---------- masthead ---------- */
+.top {
+  display: flex; justify-content: space-between; align-items: baseline;
+  padding: 22px 32px 18px; border-bottom: 1px solid var(--hair);
+}
+.brand { text-transform: none; font-weight: 700; letter-spacing: .32em; font-size: 15px; }
+.maker { color: var(--ribbon); }
+
+main { max-width: calc(var(--col) + 64px); padding: 0 32px 48px; }
+.motto { color: var(--ribbon); margin: 28px 0 8px; }
+
+/* ---------- steps ---------- */
+.step { margin-top: 36px; }
+h2 { font-size: 15px; font-weight: 700; margin: 0 0 14px; letter-spacing: .04em; }
+h2 .n { display: inline-block; width: 3ch; color: var(--ribbon); font-weight: 400; }
+h2::after { content: ""; display: block; margin-top: 6px; border-bottom: 1px solid var(--hair); }
+
+/* drop zone: a dashed sheet waiting for paper */
+.drop {
+  display: block; padding: 28px 3ch; cursor: pointer;
+  border: 1px dashed var(--hair);
+}
+.drop:hover, .drop.over { border-color: var(--paper); }
+.drop-line { display: block; font-size: 18px; }
+.drop .dim { display: block; margin-top: 4px; }
+
+/* the one moving thing on the page */
+.caret { display: inline-block; width: .6em; height: 1.05em; margin-left: 2px; vertical-align: -0.16em;
+  background: var(--paper); animation: blink 1.06s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } }
+
+/* typed checkboxes and radios: real inputs, drawn as [x] / (•) */
+.tick { position: relative; display: inline-flex; gap: 1ch; align-items: baseline; cursor: pointer; }
+.tick input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.tick .box::before { content: "[ ]"; white-space: pre; }
+.tick input:checked + .box::before { content: "[x]"; }
+.tick input[type="radio"] + .box::before { content: "( )"; }
+.tick input[type="radio"]:checked + .box::before { content: "(\2022)"; }
+.tick input:focus-visible + .box { outline: 1px dashed var(--paper); outline-offset: 2px; }
+
+#modes { display: grid; gap: 10px; }
+.mode { display: grid; grid-template-columns: 4ch 1fr; cursor: pointer; }
+.mode .box { grid-row: span 2; }
+.mode b { font-weight: 700; }
+.mode .desc { grid-column: 2; color: var(--ribbon); }
+
+.options { margin-top: 16px; }
+.options summary, .report summary { cursor: pointer; list-style: none; }
+.options summary::before, .report summary::before { content: "+ "; color: var(--ribbon); }
+.options[open] summary::before, .report[open] summary::before { content: "- "; }
+.options summary::-webkit-details-marker, .report summary::-webkit-details-marker { display: none; }
+#opts { display: grid; gap: 8px; margin: 10px 0 0 2ch; }
+.opt { display: grid; grid-template-columns: 4ch 1fr; cursor: pointer; }
+.opt .box { grid-row: span 2; }
+.opt .desc { grid-column: 2; color: var(--ribbon); }
+
+/* buttons: bracketed words, inverted when touched */
+.btn { background: none; border: 0; padding: 2px 0; cursor: pointer; letter-spacing: .02em; }
+.btn:hover:not(:disabled), .btn:focus-visible { background: var(--paper); color: var(--ink); outline: none; }
+.btn:disabled { color: var(--hair); cursor: not-allowed; }
+
+/* ---------- process ledger ---------- */
+.ledger { font: inherit; margin: 18px 0 0; white-space: pre; overflow-x: auto; color: var(--ribbon); min-height: 1.6em; }
+.ledger .on { color: var(--paper); }
+.ledger .caret { height: .95em; }
+.status { margin: 10px 0 0; color: var(--ribbon); white-space: pre-wrap; }
+.status.err { color: var(--paper); }
+.status.err::before { content: "error: "; }
+.queue { margin-top: 14px; display: grid; gap: 2px; }
+.qitem { text-align: left; background: none; border: 0; padding: 0; cursor: pointer; white-space: pre; color: var(--ribbon); }
+.qitem[aria-current="true"] { color: var(--paper); }
+.qitem:hover { background: var(--paper); color: var(--ink); }
+
+/* ---------- listen ---------- */
+.versions { display: flex; flex-wrap: wrap; gap: 2ch; margin-bottom: 12px; }
+.versions button { background: none; border: 0; padding: 0 .5ch; cursor: pointer; color: var(--ribbon); }
+.versions button[aria-selected="true"] { background: var(--paper); color: var(--ink); }
+.versions button:hover { color: var(--paper); }
+.versions button[aria-selected="true"]:hover { color: var(--ink); }
+.scope { position: relative; border: 1px solid var(--hair); cursor: crosshair; }
+#spec, #wave { display: block; width: 100%; }
+#wave { border-top: 1px solid var(--hair); }
+.playhead { position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: var(--paper); pointer-events: none; }
+.ruler { display: flex; justify-content: space-between; color: var(--ribbon); font-size: 12px; margin-top: 4px; }
+.transport { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3ch; margin-top: 14px; }
+.time { margin-left: auto; }
+
+/* ---------- export ---------- */
+.row { display: flex; flex-wrap: wrap; gap: 1ch 3ch; margin-bottom: 12px; }
+.receipt { font: inherit; white-space: pre-wrap; color: var(--ribbon); margin: 14px 0 0; }
+.receipt .btn { color: var(--paper); }
+
+.report { margin-top: 28px; color: var(--ribbon); }
+.report table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 13px; }
+.report th, .report td { text-align: left; vertical-align: top; padding: 4px 2ch 4px 0; border-bottom: 1px dotted var(--hair); }
+.report th { color: var(--paper); font-weight: 400; }
+.report .kept { color: var(--paper); }
+
+/* ---------- footer ---------- */
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px;
+  padding: 16px 32px 24px; border-top: 1px solid var(--hair); color: var(--ribbon); font-size: 12.5px; }
+
+@media (max-width: 640px) {
+  .top, main, .foot { padding-left: 18px; padding-right: 18px; }
+  .time { margin-left: 0; }
+}
+
+/* hardware note: shown only when there is no nvidia card */
+.note { margin: 0 0 14px; padding-left: 2ch; border-left: 1px solid var(--paper); white-space: normal; }
+.note::before { content: "note: "; color: var(--ribbon); }

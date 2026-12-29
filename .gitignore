@@ -1,0 +1,26 @@
+# Only what is listed here is ever published. Songs, exports, models and working notes stay on this PC.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/ARCHITECTURE.md
+!/BENCHMARKS.md
+!/LICENSES.md
+!/LIBERATOR.exe
+!/LIBERATOR.bat
+!/install.bat
+!/requirements.lock
+!/liberator/
+!/launcher/
+!/tests/
+!/docs/
+!/lab/
+
+/tests/fixtures/
+/docs/ENVIRONMENT.md
+/lab/*
+!/lab/*.py
+!/lab/*.sh
+!/lab/models.json
+__pycache__/
+*.pyc

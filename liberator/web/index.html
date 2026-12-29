@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIBERATOR</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <span class="brand">LIBERATOR</span>
+  <span class="maker">sonicsystems</span>
+</header>
+
+<main>
+  <p class="motto">free the voice.</p>
+
+  <section class="step" aria-labelledby="h-import">
+    <h2 id="h-import"><span class="n">1</span>import</h2>
+    <label class="drop" id="drop" tabindex="0">
+      <input type="file" id="file" accept=".wav,.flac,.mp3,.aif,.aiff,.ogg,.m4a" multiple hidden>
+      <span class="drop-line"><span id="dropTitle">drop a song here</span><span class="caret" id="dropCaret" aria-hidden="true"></span></span>
+      <span class="dim" id="dropSub">or click to choose. wav, flac, mp3, aiff, ogg, m4a. several files queue up.</span>
+    </label>
+  </section>
+
+  <section class="step" aria-labelledby="h-mode">
+    <h2 id="h-mode"><span class="n">2</span>mode</h2>
+    <p class="note" id="deviceNote" hidden></p>
+    <div id="modes" role="radiogroup" aria-labelledby="h-mode"></div>
+    <details class="options">
+      <summary>options <span class="dim">(off by default; each one is a trade-off)</span></summary>
+      <div id="opts"></div>
+    </details>
+  </section>
+
+  <section class="step" aria-labelledby="h-run">
+    <h2 id="h-run"><span class="n">3</span>extract</h2>
+    <button class="btn" id="go" disabled>[ extract vocal ]</button>
+    <pre class="ledger" id="ledger" aria-live="polite"></pre>
+    <p class="status" id="status" role="status" aria-live="polite">choose a song to begin.</p>
+    <div class="queue" id="queue" hidden></div>
+  </section>
+
+  <section class="step" id="monitor" hidden aria-labelledby="h-listen">
+    <h2 id="h-listen"><span class="n">4</span>listen</h2>
+    <div class="versions" id="versions" role="tablist"></div>
+    <div class="scope">
+      <canvas id="spec" height="200"></canvas>
+      <canvas id="wave" height="56"></canvas>
+      <div class="playhead" id="playhead"></div>
+    </div>
+    <div class="ruler" id="ruler" aria-hidden="true"></div>
+    <div class="transport">
+      <button class="btn" id="play">[ play ]</button>
+      <label class="tick"><input type="checkbox" id="match" checked><span class="box" aria-hidden="true"></span>match loudness when comparing</label>
+      <span class="time" id="time">0:00 / 0:00</span>
+    </div>
+    <audio id="player" preload="auto"></audio>
+  </section>
+
+  <section class="step" id="exportStep" hidden aria-labelledby="h-export">
+    <h2 id="h-export"><span class="n">5</span>export</h2>
+    <div class="row" role="radiogroup" aria-label="file format" id="fmts">
+      <label class="tick"><input type="radio" name="fmt" value="wav24" checked><span class="box" aria-hidden="true"></span>wav 24-bit</label>
+      <label class="tick"><input type="radio" name="fmt" value="wav16"><span class="box" aria-hidden="true"></span>wav 16-bit</label>
+      <label class="tick"><input type="radio" name="fmt" value="wav32f"><span class="box" aria-hidden="true"></span>wav 32-bit float</label>
+      <label class="tick"><input type="radio" name="fmt" value="flac24"><span class="box" aria-hidden="true"></span>flac 24-bit</label>
+    </div>
+    <div class="row" id="stems"></div>
+    <button class="btn" id="export">[ export ]</button>
+    <pre class="receipt" id="expResult"></pre>
+
+    <details class="report">
+      <summary>what liberator did</summary>
+      <div id="reportBody"></div>
+    </details>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>v0.4.0. runs offline; nothing leaves this machine.</span>
+  <span>exports land on your desktop, in a folder called LIBERATOR.</span>
+</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
