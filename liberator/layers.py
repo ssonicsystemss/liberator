@@ -29,7 +29,7 @@ LAYERS = {
     },
 }
 EMPTY_DB = -30.0       # a second layer this far below the vocal has nothing useful in it
-WEAK_FIRST_DB = -10.0  # a first layer this far below it means the model could not find a lead (or a dry voice)
+WEAK_FIRST_DB = -6.0   # a first layer this far below it means the model could not find a lead (or a dry voice)
 
 
 def models() -> list[str]:
