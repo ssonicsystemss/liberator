@@ -36,7 +36,7 @@ def check(name, path, mode, custom=None, ref_path=None):
     for p in files:
         if p.suffix == ".wav":
             info = sf.info(str(p))
-            row.setdefault("export_check", []).append((p.name.split("LIBERATOR ")[-1], info.samplerate, info.frames == mix.shape[1], info.subtype))
+            row.setdefault("export_check", []).append((p.name.split("LIBERATOR+ ")[-1], info.samplerate, info.frames == mix.shape[1], info.subtype))
     if ref_path:
         ref, _ = sf.read(ref_path, dtype="float32", always_2d=True)
         row["usdr_raw_vs_ref"] = round(metrics.usdr(ref.T, raw), 2)

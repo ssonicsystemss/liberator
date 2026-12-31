@@ -99,6 +99,81 @@ def test_repeat_suppress_removes_bar_locked_blip_and_keeps_length():
     assert voice_drop > -1.0, voice_drop   # sustained, changing notes preserved
 
 
+def test_autotune_hits_the_note_and_leaves_the_rest_alone():
+    from liberator import tune
+    sr = 44100
+    t = np.arange(sr * 4) / sr
+    f = np.where(t < 2, 220 * 2 ** (0.4 / 12), 246.94 * 2 ** (-0.35 / 12))   # a and b, both well off pitch
+    f = f * 2 ** (0.3 / 12 * np.sin(2 * np.pi * 5.5 * t))                     # vibrato
+    v = sum(np.sin(2 * np.pi * np.cumsum(f) / sr * k) / k for k in range(1, 12)) * 0.1
+    v[: sr // 4] = np.random.default_rng(0).standard_normal(sr // 4) * 0.02   # breath
+    x = np.stack([v, v * 0.5]).astype(np.float32)
+    an = tune.analyse(x, np.zeros_like(x), sr)
+
+    def pitch(y):
+        s = tune.analyse(y, np.zeros_like(y), sr).segments
+        m = np.concatenate([q.midi for q in s])
+        at = np.concatenate([q.marks for q in s]) / sr
+        return m[(at > 0.6) & (at < 1.8)], m[(at > 2.4) & (at < 3.8)]
+
+    hard, info = tune.apply(x, sr, an, 100, "a major")
+    assert info["applied"] and hard.shape == x.shape
+    a, b = pitch(hard)
+    assert abs(np.median(a) - 57) < 0.05 and abs(np.median(b) - 59) < 0.05, (np.median(a), np.median(b))
+    assert np.std(a) < 0.06, np.std(a)                                         # vibrato flattened
+    soft, _ = tune.apply(x, sr, an, 50, "a major")
+    a, b = pitch(soft)
+    assert abs(np.mean(a) - 57) < 0.1 and abs(np.mean(b) - 59) < 0.1, (np.mean(a), np.mean(b))
+    assert np.std(a) > 0.12, np.std(a)                                         # vibrato kept
+    assert np.array_equal(hard[:, : sr // 8], x[:, : sr // 8])                 # breath untouched
+    assert np.allclose(hard[1], hard[0] * 0.5, atol=1e-5)                      # stereo image held
+    same, _ = tune.apply(x, sr, an, 0)
+    assert np.array_equal(same, x)
+
+
+def test_autotune_strength_line():
+    from liberator import tune
+    sr = 44100
+    t = np.arange(sr * 6) / sr
+    f = 220 * 2 ** (0.4 / 12) * 2 ** (0.2 / 12 * np.sin(2 * np.pi * 5.5 * t))   # one long note, 40 cents sharp
+    v = sum(np.sin(2 * np.pi * np.cumsum(f) / sr * k) / k for k in range(1, 12)) * 0.1
+    x = np.stack([v, v]).astype(np.float32)
+    an = tune.analyse(x, np.zeros_like(x), sr)
+    flat, _ = tune.apply(x, sr, an, 70, "a major")
+    line, _ = tune.apply(x, sr, an, 0, "a major", [[0, 70], [6, 70]])
+    assert np.array_equal(flat, line)                                           # a flat line is the plain dial
+    y, info = tune.apply(x, sr, an, 0, "a major", [[0, 0], [2, 0], [2.05, 100], [4, 100], [4.05, 0], [6, 0]])
+    assert info["curve"] and y.shape == x.shape
+    assert np.array_equal(y[:, : int(1.95 * sr)], x[:, : int(1.95 * sr)])       # off: untouched
+    assert np.array_equal(y[:, int(4.1 * sr):], x[:, int(4.1 * sr):])
+    s = tune.analyse(y, np.zeros_like(y), sr).segments
+    m, at = np.concatenate([q.midi for q in s]), np.concatenate([q.marks for q in s]) / sr
+    mid = m[(at > 2.3) & (at < 3.7)]
+    assert abs(np.median(mid) - 57) < 0.05 and np.std(mid) < 0.06, (np.median(mid), np.std(mid))
+    rms = np.sqrt(np.convolve(y[0] ** 2, np.ones(882) / 882, "same"))[int(1.5 * sr): int(4.5 * sr)]
+    assert rms.min() > 0.8 * np.median(rms), rms.min() / np.median(rms)         # no dropout where tuning starts and stops
+
+
+def test_autotune_finds_key_and_song_tuning():
+    from liberator import tune
+    sr = 44100
+    off = 0.3   # the whole song sits 30 cents sharp
+    chords = [(57, 60, 64), (53, 57, 60), (48, 52, 55), (55, 59, 62), (57, 60, 64)]   # am f c g am
+    t = np.arange(sr) / sr
+    tone = lambda m, k: np.sin(2 * np.pi * 440 * 2 ** ((m + off - 69) / 12) * k * t) / k
+    inst = np.concatenate([sum(tone(m, k) for m in c for k in (1, 2, 3)) for c in chords]) * 0.05
+    voice = np.concatenate([sum(tone(m, k) for k in range(1, 9)) * np.hanning(sr) for m in (69, 72, 71, 67, 69)]) * 0.1
+    an = tune.analyse(np.stack([voice] * 2), np.stack([inst] * 2), sr)
+    assert abs(an.tuning - off) < 0.05, an.tuning
+    assert an.key in ("a minor", "c major"), an.key   # relatives: same notes
+
+
+def test_export_keeps_dots_in_song_names():
+    with tempfile.TemporaryDirectory() as td:
+        p = audio_io.save(Path(td) / "a feat. b - final", _sig(), 44100, "wav24")
+        assert p.name == "a feat. b - final.wav"
+
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"):

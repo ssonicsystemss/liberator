@@ -1,7 +1,7 @@
 # ARCHITECTURE
 
 ## Strategy
-LIBERATOR is an **orchestration and verification layer** around existing open neural separators, plus original DSP where nothing suitable exists (see `DECISIONS.md` D-001). It is not a new separation network.
+LIBERATOR+ is an **orchestration and verification layer** around existing open neural separators, plus original DSP where nothing suitable exists (see `DECISIONS.md` D-001). It is not a new separation network.
 
 ## Data flow
 ```
@@ -24,15 +24,16 @@ Every arrow keeps `[2, n_samples]` float32 at the **source sample rate and exact
 | `purify.py` | gap_expander, spectral_bleed_suppress, secondary_pass | Kept only where Exp 3 shows a benefit. |
 | `restore.py` | Subtractive model restoration (de-reverb, de-noise) with parallel blend | Generative/vocoder methods excluded by rule. |
 | `master.py` | adaptive high-pass (pYIN lowest f0), resonance cut-only EQ, adaptive de-esser, conditional gentle compression, pure-gain loudness with true-peak ceiling | All zero-phase/STFT, zero latency. |
+| `tune.py` | Autotune: pYIN pitch track, key and tuning detection, TD-PSOLA, strength as one value or a line over time. | Runs on request after extraction, on the CPU. Makes `tuned_vocal`; never changes `final_vocal`. |
 | `verify.py` | Reference-free proxies and accept/reject rule, level-matched | Validity of proxies measured in Exp 3/4. |
 | `metrics.py` | uSDR, SI-SDR, mel-domain bleed/missing, proxies | Lab and VERIFY. |
 | `pipeline.py` | Mode configs, controller, export, JSON report | Modes are data, defined by benchmarks. |
-| `desktop.py` + `LIBERATOR.exe` | Own window (Edge WebView2 via pywebview), single instance, close warning, log file | Same server and models; the .exe only starts it. |
-| `app.py` + `web/` | FastAPI on 127.0.0.1:7860, one GPU worker thread + FIFO queue, preview (level-matched A/B), spectrogram/waveform, export, open folder | Offline. No telemetry. |
+| `desktop.py` + `LIBERATOR+.exe` | Own window (Edge WebView2 via pywebview), single instance, close warning, log file | Same server and models; the .exe only starts it. |
+| `app.py` + `web/` | FastAPI on 127.0.0.1:7861, one GPU worker thread + FIFO queue, preview (level-matched A/B), spectrogram/waveform, export, open folder | Offline. No telemetry. |
 
 ## Lab (`lab/`)
 `build_clips.py` (benchmark set), `synth_edm.py` (electronic stress instrumentals), `bench.py` (Exp 1), `experiments.py` (Exp 2–5), `summarize.py` (tables). Raw results in `lab/results/<exp>/results.jsonl`; separated estimates kept as 24-bit FLAC for listening.
 
 ## Resource model
 - GPU: models run sequentially; a model is unloaded before the next loads. Peak VRAM per model is logged in every report.
-- Disk: job folders in `outputs/jobs/<id>/` hold the original copy and report; exports go to `outputs/exports/<song> (<mode>)/`.
+- Disk: job folders in `outputs/jobs/<id>/` hold the original copy and report; exports go to `Desktop/LIBERATOR+/<song> (<mode>)/`, clips in its `clips` folder.

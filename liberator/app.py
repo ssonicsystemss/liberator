@@ -1,4 +1,4 @@
-"""LIBERATOR local app server (FastAPI). Runs fully offline on 127.0.0.1.
+"""LIBERATOR+ local app server (FastAPI). Runs fully offline on 127.0.0.1.
 
 One GPU worker thread processes a FIFO queue (batch processing = several uploads queued).
 Uploaded originals are copied into the job folder and never modified.
@@ -8,6 +8,7 @@ from __future__ import annotations
 import io
 import json
 import queue
+import re
 import shutil
 import threading
 import time
@@ -19,11 +20,11 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 import librosa
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import pipeline
+from . import audio_io, pipeline, tune
 from .analyze import loudness_lufs
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,15 +53,17 @@ def _desktop() -> Path:
     return home if home.is_dir() else ROOT / "outputs"
 
 
-EXPORT_DIR = _desktop() / "LIBERATOR"
+EXPORT_DIR = _desktop() / "LIBERATOR+"
 WEB = Path(__file__).parent / "web"
 ALLOWED = {".wav", ".flac", ".mp3", ".aif", ".aiff", ".ogg", ".m4a"}
 
-app = FastAPI(title="LIBERATOR")
+app = FastAPI(title="LIBERATOR+")
 app.mount("/static", StaticFiles(directory=WEB), name="static")
 
 JOBS: dict[str, dict] = {}
 RESULTS: dict[str, pipeline.Result] = {}
+PITCH: dict[str, tune.Analysis] = {}  # one pitch analysis per finished job, so turning the dial again is quick
+TUNE_LOCK = threading.Lock()
 Q: "queue.Queue[str]" = queue.Queue()
 
 
@@ -109,7 +112,7 @@ def index():
 @app.get("/api/modes")
 def modes():
     return {"modes": {k: {"description": v["description"]} for k, v in pipeline.MODES.items()},
-            "options": pipeline.OPTION_TEXT, "device": _device()}
+            "options": pipeline.OPTION_TEXT, "keys": tune.KEYS, "device": _device()}
 
 
 GPU_FALLBACK_REASON: str | None = None  # set by check_gpu() when a GPU exists but can't be used
@@ -197,7 +200,7 @@ def get_job(jid: str):
 
 
 def _public(j, full=False):
-    keys = ["id", "name", "mode", "label", "status", "progress", "message", "versions"]
+    keys = ["id", "name", "mode", "label", "status", "progress", "message", "versions", "tune"]
     if full:
         keys += ["report"]
     return {k: j.get(k) for k in keys}
@@ -216,17 +219,44 @@ def _version(jid, version):
     return res, res.versions[version]
 
 
+PREVIEWS: list[tuple] = []  # the last few (audio, match, wav bytes), so jumping around doesn't encode the song again
+PREVIEW_LOCK = threading.Lock()
+
+
 @app.get("/api/jobs/{jid}/audio/{version}")
-def audio(jid: str, version: str, match: int = 0):
-    """16-bit WAV preview. match=1 -> level-matched to -18 LUFS so A/B compares quality, not loudness."""
+def audio(jid: str, version: str, match: int = 0, range: str = Header("")):
+    """16-bit WAV preview. match=1 -> level-matched to -18 LUFS so A/B compares quality, not loudness.
+    Serves byte ranges: without them the player cannot jump to another point in the song."""
     res, a = _version(jid, version)
+    with PREVIEW_LOCK:
+        wav = next((w for src, m, w in PREVIEWS if src is a and m == match), None)
+        if wav is None:
+            wav = _preview_wav(a, res.sr, match)
+            PREVIEWS.append((a, match, wav))
+            del PREVIEWS[:-3]
+    headers = {"Accept-Ranges": "bytes", "Cache-Control": "no-store"}
+    want = re.fullmatch(r"bytes=(\d*)-(\d*)", range.strip())
+    if not want or want.groups() == ("", ""):
+        return Response(wav, media_type="audio/wav", headers=headers)
+    first, last = want.groups()
+    n = len(wav)
+    if first:
+        lo, hi = int(first), min(int(last or n - 1), n - 1)
+    else:  # "bytes=-500": the last 500
+        lo, hi = max(0, n - int(last)), n - 1
+    if lo > hi:
+        return Response(status_code=416, headers={"Content-Range": f"bytes */{n}"})
+    return Response(wav[lo:hi + 1], 206, {**headers, "Content-Range": f"bytes {lo}-{hi}/{n}"}, "audio/wav")
+
+
+def _preview_wav(a: np.ndarray, sr: int, match: int) -> bytes:
     if match:
-        l = loudness_lufs(a, res.sr)
+        l = loudness_lufs(a, sr)
         if l > -69:
             a = a * 10 ** ((-18.0 - l) / 20)
     buf = io.BytesIO()
-    sf.write(buf, np.clip(a.T, -1, 1), res.sr, format="WAV", subtype="PCM_16")
-    return Response(buf.getvalue(), media_type="audio/wav")
+    sf.write(buf, np.clip(a.T, -1, 1), sr, format="WAV", subtype="PCM_16")
+    return buf.getvalue()
 
 
 @app.get("/api/jobs/{jid}/visual/{version}")
@@ -253,6 +283,34 @@ def visual(jid: str, version: str, width: int = 900):
     return JSONResponse({"peaks": peaks, "spec": D.tolist(), "duration": n / res.sr})
 
 
+@app.post("/api/jobs/{jid}/tune")
+def tune_vocal(jid: str, strength: int = Form(50), key: str = Form("auto"), curve: str = Form("")):
+    """Autotune the final vocal into its own version. The untuned versions are never changed.
+    curve: optional JSON [[seconds, strength], ...] for a strength that changes over the song."""
+    try:
+        points = [[float(t), float(s)] for t, s in json.loads(curve)] if curve else None
+        if points is not None and (not points or len(points) > 2000 or not np.isfinite(points).all()):
+            raise ValueError
+    except (ValueError, TypeError):
+        raise HTTPException(400, "The strength line could not be read")
+    job = _job(jid)
+    res, vocal = _version(jid, "final_vocal")
+    if key != "auto" and key not in tune.KEYS:
+        raise HTTPException(400, f"Unknown key {key}")
+    with TUNE_LOCK:
+        if jid not in PITCH:
+            PITCH[jid] = tune.analyse(vocal, res.versions["instrumental"], res.sr)
+        an = PITCH[jid]
+        if not an.segments:
+            raise HTTPException(422, "No sung notes were found in this vocal")
+        tuned, info = tune.apply(vocal, res.sr, an, strength, key, points)
+        info["detected_key"] = an.key
+        res.versions["tuned_vocal"] = tuned
+        res.report["tune"] = info
+        job.update(versions=list(res.versions), tune=info)
+    return info
+
+
 @app.post("/api/jobs/{jid}/export")
 def export(jid: str, fmt: str = Form("wav24"), versions: str = Form("final_vocal,raw_vocal,instrumental")):
     job = _job(jid)
@@ -264,6 +322,35 @@ def export(jid: str, fmt: str = Form("wav24"), versions: str = Form("final_vocal
     job["exports"] = [str(p) for p in paths]
     return {"folder": str(out), "files": [p.name for p in paths],
             "warnings": res.report.get("export_warnings", [])}
+
+
+@app.post("/api/jobs/{jid}/clip")
+def clip(jid: str, version: str = Form(...), start: float = Form(...), end: float = Form(...), fmt: str = Form("wav24")):
+    """Save one stretch of one version as its own file. Never overwrites an earlier clip."""
+    job = _job(jid)
+    res, a = _version(jid, version)
+    if fmt not in audio_io.EXPORT_FORMATS:
+        raise HTTPException(400, f"Unknown format {fmt}")
+    if not (np.isfinite(start) and np.isfinite(end)):
+        raise HTTPException(400, "Those times could not be read")
+    i, j = max(0, round(start * res.sr)), min(a.shape[1], round(end * res.sr))
+    if j - i < 0.05 * res.sr:
+        raise HTTPException(400, "The clip is too short. Move its start and end further apart.")
+    part = a[:, i:j].copy()
+    k = int(0.003 * res.sr)  # 3 ms fades, so a cut in the middle of a sound doesn't click
+    if i > 0:
+        part[:, :k] *= np.linspace(0, 1, k, dtype=np.float32)
+    if j < a.shape[1]:
+        part[:, -k:] *= np.linspace(1, 0, k, dtype=np.float32)
+    stamp = "-".join(f"{int(t // 60)}m{t % 60:04.1f}s" for t in (int(i / res.sr * 10) / 10, int(j / res.sr * 10) / 10))
+    out = EXPORT_DIR / f"{job['name']} ({job['label']})" / "clips"
+    base = f"{job['name']} - {version} {stamp}"
+    ext, n, name = audio_io.EXPORT_FORMATS[fmt][2], 1, base
+    while (out / f"{name}{ext}").exists():
+        n += 1
+        name = f"{base} ({n})"
+    p = audio_io.save(out / name, part, res.sr, fmt)
+    return {"folder": str(out), "file": p.name, "seconds": round((j - i) / res.sr, 2)}
 
 
 @app.get("/api/jobs/{jid}/download/{filename}")
@@ -279,7 +366,7 @@ def download(jid: str, filename: str):
 def open_folder(path: str = Form(...)):
     p = Path(path).resolve()
     if EXPORT_DIR.resolve() not in p.parents and p != EXPORT_DIR.resolve():
-        raise HTTPException(400, "Only LIBERATOR export folders can be opened")
+        raise HTTPException(400, "Only LIBERATOR+ export folders can be opened")
     import os
     os.startfile(str(p))  # noqa: S606 (Windows Explorer)
     return {"ok": True}
@@ -305,17 +392,17 @@ def _already_running(port: int) -> bool:
         return False
 
 
-def main(port: int = 7860, open_browser: bool = True):
+def main(port: int = 7861, open_browser: bool = True):
     import uvicorn
     if _already_running(port):
         # One instance is the design: it queues songs, and a second copy would only compete for the same GPU.
-        print("LIBERATOR is already running. Opening it in your browser. Drop several songs there to queue them.")
+        print("LIBERATOR+ is already running. Opening it in your browser. Drop several songs there to queue them.")
         if open_browser:
             webbrowser.open(f"http://127.0.0.1:{port}")
         return
     check_gpu()  # must run before anything imports torch in this process
     if GPU_FALLBACK_REASON:
-        print(f"Note: {GPU_FALLBACK_REASON}; LIBERATOR will use the processor (same sound, slower).")
+        print(f"Note: {GPU_FALLBACK_REASON}; LIBERATOR+ will use the processor (same sound, slower).")
     JOBS_DIR.mkdir(parents=True, exist_ok=True)
     if open_browser:
         threading.Timer(1.5, lambda: webbrowser.open(f"http://127.0.0.1:{port}")).start()

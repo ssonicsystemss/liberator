@@ -100,7 +100,8 @@ h2::after { content: ""; display: block; margin-top: 6px; border-bottom: 1px sol
 .versions button[aria-selected="true"] { background: var(--paper); color: var(--ink); }
 .versions button:hover { color: var(--paper); }
 .versions button[aria-selected="true"]:hover { color: var(--ink); }
-.scope { position: relative; border: 1px solid var(--hair); cursor: crosshair; }
+.scope { position: relative; border: 1px solid var(--hair); cursor: crosshair; touch-action: pan-y; user-select: none; }
+.hint { margin: 8px 0 0; font-size: 13px; }
 #spec, #wave { display: block; width: 100%; }
 #wave { border-top: 1px solid var(--hair); }
 .playhead { position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: var(--paper); pointer-events: none; }
@@ -131,3 +132,25 @@ h2::after { content: ""; display: block; margin-top: 6px; border-bottom: 1px sol
 /* hardware note: shown only when there is no nvidia card */
 .note { margin: 0 0 14px; padding-left: 2ch; border-left: 1px solid var(--paper); white-space: normal; }
 .note::before { content: "note: "; color: var(--ribbon); }
+
+/* ---------- tune ---------- */
+.tune { display: grid; grid-template-columns: 10ch minmax(12ch, 34ch) 1fr; gap: 12px 2ch; align-items: center; margin-bottom: 14px; }
+.tune input[type="range"] { appearance: none; background: none; width: 100%; height: 24px; margin: 0; cursor: pointer; }
+.tune input[type="range"]::-webkit-slider-runnable-track { height: 1px; background: var(--ribbon); }
+.tune input[type="range"]::-webkit-slider-thumb { appearance: none; width: .6em; height: 1.2em; margin-top: -.6em; background: var(--paper); border: 0; }
+.tune input[type="range"]::-moz-range-track { height: 1px; background: var(--ribbon); }
+.tune input[type="range"]::-moz-range-thumb { width: .6em; height: 1.2em; background: var(--paper); border: 0; border-radius: 0; }
+.tune select { background: var(--ink); border: 1px solid var(--hair); border-radius: 0; padding: 2px 1ch; }
+@media (max-width: 640px) { .tune { grid-template-columns: 1fr; gap: 4px; } }
+
+#lane { display: block; width: 100%; height: 90px; border: 1px solid var(--hair); cursor: crosshair; touch-action: none; }
+#lane + .hint { margin-bottom: 14px; }
+
+/* ---------- clip ---------- */
+.clip { position: absolute; top: 0; bottom: 0; background: rgba(255, 255, 255, .22); pointer-events: none; }
+.clip i { position: absolute; top: 0; bottom: 0; width: 11px; pointer-events: auto; cursor: ew-resize; }
+.clip i[data-edge="start"] { left: -10px; border-right: 1px dashed var(--paper); }
+.clip i[data-edge="end"] { right: -10px; border-left: 1px dashed var(--paper); }
+.cut, #clipTools { display: flex; flex-wrap: wrap; gap: 1ch 2ch; align-items: baseline; }
+.cut { margin-top: 14px; }
+.cut input { background: var(--ink); border: 0; border-bottom: 1px solid var(--hair); text-align: center; }
