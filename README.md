@@ -10,9 +10,9 @@ runs on your own pc. no uploads, no accounts. made by sonicsystems.
 
 vocals pulled from full songs in studio mode, a few seconds each:
 
-- [crystalclear](https://raw.githubusercontent.com/ssonicsystemss/liberator-plus/main/docs/samples/crystalclear.mp3)
-- [lostintime](https://raw.githubusercontent.com/ssonicsystemss/liberator-plus/main/docs/samples/lostintime.mp3)
-- [thick](https://raw.githubusercontent.com/ssonicsystemss/liberator-plus/main/docs/samples/thick.mp3)
+- [crystalclear](https://raw.githubusercontent.com/ssonicsystemss/liberator/main/docs/samples/crystalclear.mp3)
+- [lostintime](https://raw.githubusercontent.com/ssonicsystemss/liberator/main/docs/samples/lostintime.mp3)
+- [thick](https://raw.githubusercontent.com/ssonicsystemss/liberator/main/docs/samples/thick.mp3)
 
 ## new in 1.0
 
@@ -28,7 +28,7 @@ LIBERATOR is now LIBERATOR+. same extraction, plus:
 
 you need windows 10 or 11, about 8 gb of free space, and ideally an nvidia card with 4 gb or more (gtx 16 series or newer). without one it still works, just much slower.
 
-1. [download the zip](https://github.com/ssonicsystemss/liberator-plus/archive/refs/heads/main.zip) and unpack it where you want to keep it.
+1. [download the zip](https://github.com/ssonicsystemss/liberator/archive/refs/heads/main.zip) and unpack it where you want to keep it.
 2. double-click `install.bat`. it downloads about 5 gb, once. if it stops, run it again.
 3. double-click `LIBERATOR+.exe`. keep it in its folder; make a shortcut if you want it on your desktop.
 
