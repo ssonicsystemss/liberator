@@ -1,0 +1,27 @@
+name: windows check
+on: { push: { branches: [claude/project-thread-6ow4xs] } }
+permissions: { contents: read }
+jobs:
+  fresh:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: "liberator-plus" }
+      - name: fresh install
+        shell: cmd
+        run: cd liberator-plus && call install.bat
+      - name: lead model came with the installer
+        shell: pwsh
+        run: if (-not (Test-Path liberator-plus/models/bs_roformer_karaoke_frazer_becruily.ckpt)) { throw "model missing" }
+      - name: use it
+        shell: pwsh
+        run: ./liberator-plus/tests/windows_check.ps1 liberator-plus
+      - name: someone who updated without the installer (model is not there yet)
+        shell: pwsh
+        run: |
+          Remove-Item liberator-plus/models/bs_roformer_karaoke_frazer_becruily.ckpt
+          ./liberator-plus/tests/windows_check.ps1 liberator-plus
+      - if: always()
+        shell: pwsh
+        run: Get-ChildItem -Recurse -Filter liberator.log -Path . | % { $_.FullName; Get-Content $_ -Tail 40 }
