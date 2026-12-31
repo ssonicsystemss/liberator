@@ -217,6 +217,7 @@ async function showResult(id, version = "final_vocal") {
   }
   renderTune(j.tune);
   selectVersion(version);
+  window.dispatchEvent(new CustomEvent("song", { detail: j }));  // tools.js follows along
 }
 function sameAsPrev(report, v) {
   const stage = v === "purified_vocal" ? "purify" : "restore";

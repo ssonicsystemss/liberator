@@ -1,0 +1,18 @@
+/* remix, chop, melody */
+.lead { margin: 0 0 14px; }
+.fields { display: grid; grid-template-columns: 12ch 1fr; gap: 10px 2ch; align-items: baseline; justify-items: start; margin-bottom: 14px; }
+.fields input[type="text"] { background: var(--ink); border: 0; border-bottom: 1px solid var(--ribbon); padding: 0; }
+.fields input::placeholder { color: var(--ribbon); opacity: 1; }
+.fields select { background: var(--ink); border: 1px solid var(--hair); border-radius: 0; padding: 2px 1ch; max-width: 100%; }
+.fields input[type="range"] { appearance: none; background: none; width: 20ch; height: 24px; margin: 0 1ch; cursor: pointer; vertical-align: middle; }
+.fields input[type="range"]::-webkit-slider-runnable-track { height: 1px; background: var(--ribbon); }
+.fields input[type="range"]::-webkit-slider-thumb { appearance: none; width: .6em; height: 1.2em; margin-top: -.6em; background: var(--paper); border: 0; }
+.fields input[type="range"]::-moz-range-track { height: 1px; background: var(--ribbon); }
+.fields input[type="range"]::-moz-range-thumb { width: .6em; height: 1.2em; background: var(--paper); border: 0; border-radius: 0; }
+.tools { display: flex; flex-wrap: wrap; gap: 1ch 2ch; margin-top: 14px; }
+
+/* a long strip seen through a window: the canvas is as wide as the window and stays put while the strip scrolls */
+.roll { border: 1px solid var(--hair); overflow-x: auto; overflow-y: hidden; margin-top: 14px; user-select: none; scrollbar-color: var(--ribbon) var(--ink); }
+.roll canvas { display: block; position: sticky; left: 0; }
+#chCanvas { cursor: pointer; }
+@media (max-width: 640px) { .fields { grid-template-columns: 1fr; gap: 4px; } }
