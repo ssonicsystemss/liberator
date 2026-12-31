@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LIBERATOR+</title>
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/tools.css">
 </head>
 <body>
 <header class="top">
@@ -107,6 +108,74 @@
       <div id="reportBody"></div>
     </details>
   </section>
+
+  <section class="step" id="remixStep" hidden aria-labelledby="h-remix">
+    <h2 id="h-remix"><span class="n">7</span>remix <span class="dim">(optional)</span></h2>
+    <p class="dim lead">makes the vocal fit your track. the file starts on the first beat of a bar, so drop it on any bar line.</p>
+    <div class="fields">
+      <label for="rxBpm">your bpm</label><input type="text" id="rxBpm" inputmode="decimal" size="7" placeholder="128">
+      <label for="rxKey">your key</label><select id="rxKey"></select>
+      <label for="rxVocal">vocal</label><select id="rxVocal"></select>
+      <label for="rxSongBpm">song's bpm</label><span><input type="text" id="rxSongBpm" inputmode="decimal" size="7" placeholder="auto"> <span class="dim" id="rxBpmNote"></span></span>
+      <label for="rxSongKey">song's key</label><span><select id="rxSongKey"></select> <span class="dim" id="rxKeyNote"></span></span>
+      <label for="rxFirst">bar starts</label><select id="rxFirst">
+        <option value="0">where it sounds like it</option><option value="1">1 beat later</option><option value="2">2 beats later</option><option value="3">3 beats later</option>
+      </select>
+    </div>
+    <button class="btn" id="rxGo">[ match to my track ]</button>
+    <p class="status" id="rxStatus" role="status" aria-live="polite"></p>
+    <div class="transport" id="rxTools" hidden>
+      <button class="btn" id="rxPlay">[ play ]</button>
+      <label class="tick"><input type="checkbox" id="rxClick" checked><span class="box" aria-hidden="true"></span>with a metronome, to check the fit</label>
+      <button class="btn" id="rxSave">[ save ]</button>
+    </div>
+    <pre class="receipt" id="rxResult" role="status" aria-live="polite"></pre>
+    <audio id="rxPlayer"></audio>
+  </section>
+
+  <section class="step" id="chopStep" hidden aria-labelledby="h-chop">
+    <h2 id="h-chop"><span class="n">8</span>chop <span class="dim">(optional)</span></h2>
+    <div class="fields">
+      <label for="chBy">cut into</label><select id="chBy"><option>phrases</option><option>syllables</option></select>
+      <label for="chDetail">pieces</label><span class="ends">fewer <input type="range" id="chDetail" min="0" max="100" step="10" value="50"> more</span>
+    </div>
+    <button class="btn" id="chGo">[ find cuts ]</button>
+    <p class="status" id="chStatus" role="status" aria-live="polite"></p>
+    <div id="chEdit" hidden>
+      <div class="roll" id="chScroll" tabindex="0" aria-label="pieces. left and right arrows go from piece to piece, enter plays, delete removes"><div id="chWide"><canvas id="chCanvas" height="130"></canvas></div></div>
+      <p class="dim hint">click a piece to hear it. drag an edge to move a cut. double-click to cut there.</p>
+      <div class="tools">
+        <button class="btn" id="chOut">[ zoom out ]</button>
+        <button class="btn" id="chIn">[ zoom in ]</button>
+        <button class="btn" id="chJoin" disabled>[ join with next ]</button>
+        <button class="btn" id="chDrop" disabled>[ remove piece ]</button>
+        <button class="btn" id="chUndo" disabled>[ undo ]</button>
+        <button class="btn" id="chSave">[ save pieces ]</button>
+      </div>
+    </div>
+    <pre class="receipt" id="chResult" role="status" aria-live="polite"></pre>
+    <audio id="chPlayer" preload="auto"></audio>
+  </section>
+
+  <section class="step" id="midiStep" hidden aria-labelledby="h-midi">
+    <h2 id="h-midi"><span class="n">9</span>melody to midi <span class="dim">(optional)</span></h2>
+    <p class="dim lead">the sung notes as a midi file, to play on any instrument.</p>
+    <div class="fields" id="miOfRow" hidden>
+      <label for="miOf">fits</label><select id="miOf"><option value="song">the song</option><option value="remix">my track, as matched above</option></select>
+    </div>
+    <button class="btn" id="miGo">[ find the notes ]</button>
+    <p class="status" id="miStatus" role="status" aria-live="polite"></p>
+    <div id="miEdit" hidden>
+      <div class="roll" id="miScroll" tabindex="0" aria-label="the notes found"><div id="miWide"><canvas id="miCanvas" height="160"></canvas></div></div>
+      <p class="dim hint">to check it, play: the vocal is on the left, the notes on the right. click to jump.</p>
+      <div class="tools">
+        <button class="btn" id="miPlay">[ play ]</button>
+        <button class="btn" id="miSave">[ save midi ]</button>
+      </div>
+    </div>
+    <pre class="receipt" id="miResult" role="status" aria-live="polite"></pre>
+    <audio id="miPlayer"></audio>
+  </section>
 </main>
 
 <footer class="foot">
@@ -114,5 +183,6 @@
   <span>exports land on your desktop, in a folder called LIBERATOR+.</span>
 </footer>
 <script src="/static/app.js"></script>
+<script src="/static/tools.js"></script>
 </body>
 </html>

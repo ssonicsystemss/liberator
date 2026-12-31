@@ -24,6 +24,12 @@ LIBERATOR is now LIBERATOR+. same extraction, plus:
 - **move around**: click or drag in the preview. it used to jump back to the start.
 - song names with a dot in them no longer make exports overwrite each other.
 
+## added since
+
+- **remix**: type your track's bpm and key, the vocal comes out matching. it takes the beat from the song's drums.
+- **chop**: cut the vocal into phrases or syllables, move any cut, save the pieces named by note.
+- **melody to midi**: play the sung melody on any instrument.
+
 ## install
 
 you need windows 10 or 11, about 8 gb of free space, and ideally an nvidia card with 4 gb or more (gtx 16 series or newer). without one it still works, just much slower.

@@ -24,7 +24,7 @@ from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import audio_io, pipeline, tune
+from . import audio_io, pipeline, toolkit, tune
 from .analyze import loudness_lufs
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,7 +63,7 @@ app.mount("/static", StaticFiles(directory=WEB), name="static")
 JOBS: dict[str, dict] = {}
 RESULTS: dict[str, pipeline.Result] = {}
 PITCH: dict[str, tune.Analysis] = {}  # one pitch analysis per finished job, so turning the dial again is quick
-TUNE_LOCK = threading.Lock()
+TUNE_LOCK = threading.RLock()
 Q: "queue.Queue[str]" = queue.Queue()
 
 
@@ -104,7 +104,7 @@ threading.Thread(target=_worker, daemon=True).start()
 def index():
     # Version the asset URLs by file time so a normal reload always picks up interface changes.
     html = (WEB / "index.html").read_text(encoding="utf-8")
-    for name in ("style.css", "app.js"):
+    for name in ("style.css", "tools.css", "app.js", "tools.js"):
         html = html.replace(f"/static/{name}\"", f"/static/{name}?v={int((WEB / name).stat().st_mtime)}\"")
     return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
@@ -234,6 +234,10 @@ def audio(jid: str, version: str, match: int = 0, range: str = Header("")):
             wav = _preview_wav(a, res.sr, match)
             PREVIEWS.append((a, match, wav))
             del PREVIEWS[:-3]
+    return _send_wav(wav, range)
+
+
+def _send_wav(wav: bytes, range: str) -> Response:
     headers = {"Accept-Ranges": "bytes", "Cache-Control": "no-store"}
     want = re.fullmatch(r"bytes=(\d*)-(\d*)", range.strip())
     if not want or want.groups() == ("", ""):
@@ -283,6 +287,15 @@ def visual(jid: str, version: str, width: int = 900):
     return JSONResponse({"peaks": peaks, "spec": D.tolist(), "duration": n / res.sr})
 
 
+def _pitch(jid: str) -> tune.Analysis:
+    """The pitch of the final vocal; slow the first time, then remembered."""
+    res, vocal = _version(jid, "final_vocal")
+    with TUNE_LOCK:
+        if jid not in PITCH:
+            PITCH[jid] = tune.analyse(vocal, res.versions["instrumental"], res.sr)
+        return PITCH[jid]
+
+
 @app.post("/api/jobs/{jid}/tune")
 def tune_vocal(jid: str, strength: int = Form(50), key: str = Form("auto"), curve: str = Form("")):
     """Autotune the final vocal into its own version. The untuned versions are never changed.
@@ -298,9 +311,7 @@ def tune_vocal(jid: str, strength: int = Form(50), key: str = Form("auto"), curv
     if key != "auto" and key not in tune.KEYS:
         raise HTTPException(400, f"Unknown key {key}")
     with TUNE_LOCK:
-        if jid not in PITCH:
-            PITCH[jid] = tune.analyse(vocal, res.versions["instrumental"], res.sr)
-        an = PITCH[jid]
+        an = _pitch(jid)
         if not an.segments:
             raise HTTPException(422, "No sung notes were found in this vocal")
         tuned, info = tune.apply(vocal, res.sr, an, strength, key, points)
@@ -351,6 +362,11 @@ def clip(jid: str, version: str = Form(...), start: float = Form(...), end: floa
         name = f"{base} ({n})"
     p = audio_io.save(out / name, part, res.sr, fmt)
     return {"folder": str(out), "file": p.name, "seconds": round((j - i) / res.sr, 2)}
+
+
+app.include_router(toolkit.router(
+    _job, _version, _pitch, folder=lambda job: EXPORT_DIR / f"{job['name']} ({job['label']})",
+    wav=lambda a, sr: _preview_wav(a, sr, 0), send_wav=_send_wav))
 
 
 @app.get("/api/jobs/{jid}/download/{filename}")

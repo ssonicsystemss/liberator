@@ -25,6 +25,10 @@ Every arrow keeps `[2, n_samples]` float32 at the **source sample rate and exact
 | `restore.py` | Subtractive model restoration (de-reverb, de-noise) with parallel blend | Generative/vocoder methods excluded by rule. |
 | `master.py` | adaptive high-pass (pYIN lowest f0), resonance cut-only EQ, adaptive de-esser, conditional gentle compression, pure-gain loudness with true-peak ceiling | All zero-phase/STFT, zero latency. |
 | `tune.py` | Autotune: pYIN pitch track, key and tuning detection, TD-PSOLA, strength as one value or a line over time. | Runs on request after extraction, on the CPU. Makes `tuned_vocal`; never changes `final_vocal`. |
+| `remix.py` | Beat from the song's drums (one exact tempo, or tracked beats when it drifts), WSOLA stretch onto a straight grid, key change by resampling with the vowel shape put back. | On request, on the CPU. Second 0 of the result is a bar line. The first beat of the bar is a guess the user can move. |
+| `chop.py` | Suggests cuts at pauses (phrases) or at the dips between vowels (syllables); saves pieces named by note. | Only a start: every cut can be edited in the app. |
+| `melody.py` | Least-cost path from the `tune.py` pitch track to steady notes, and a MIDI writer. | One voice at a time. |
+| `toolkit.py` + `web/tools.js` | Routes and interface for these three. | Results are saved from their own steps and never change the other versions. |
 | `verify.py` | Reference-free proxies and accept/reject rule, level-matched | Validity of proxies measured in Exp 3/4. |
 | `metrics.py` | uSDR, SI-SDR, mel-domain bleed/missing, proxies | Lab and VERIFY. |
 | `pipeline.py` | Mode configs, controller, export, JSON report | Modes are data, defined by benchmarks. |

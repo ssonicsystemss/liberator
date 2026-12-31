@@ -16,6 +16,9 @@ LIBERATOR+ turns a finished song into a clean, isolated vocal you can drop strai
 6. Cut (optional): press **start here** and **end here**, or Shift-drag in the preview, then **save clip**. It saves the version you're listening to.
 7. Tune (optional): set the **strength** from subtle to robotic and press **autotune**. The key is found for you; pick another if it's wrong. With a clip marked, the slider sets only that part. You can also draw the strength as a line over the whole song. The untuned vocal is always kept.
 8. Export: choose WAV 24-bit (default), 16-bit, 32-bit float or FLAC, tick the versions you want and press **Export**. Files land on your Desktop in `LIBERATOR+\<song> (<mode>)\`, together with a processing report. **[ open folder ]** opens it.
+9. Remix (optional): type your track's bpm, pick its key and press **match to my track**. LIBERATOR+ takes the beat from the song's drums, straightens a song that drifts, and moves the vocal onto your grid. Play it with the metronome to check. If it runs beside the clicks, type the song's own bpm; if the bar starts in the wrong place, shift it with **bar starts**. The saved file begins on a bar line. Small moves sound best: the further the bpm or key, the more you hear it.
+10. Chop (optional): press **find cuts** for phrases or syllables. Click a piece to hear it, drag an edge to move a cut, double-click to add one. The pieces come from the version you're listening to and are named by note, with middle C as c4 (FL Studio calls the same key C5, Ableton C3).
+11. Melody to midi (optional): press **find the notes**, listen (vocal left, notes right), save. It fits the song, or your remix if you made one. It follows one voice, so stacked harmonies confuse it.
 
 Exports keep the song's sample rate and exact length, so they line up at bar one with the original in your DAW.
 
