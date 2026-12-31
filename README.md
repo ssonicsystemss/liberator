@@ -44,4 +44,4 @@ more: [guide](docs/GUIDE.md) / [benchmarks](BENCHMARKS.md) / [how it works](ARCH
 
 ## credits
 
-the separation models are made by viperx, kimberley jensen, gabox and anvuew, and run through [python-audio-separator](https://github.com/nomadkaraoke/python-audio-separator). they are downloaded during install, not included here, and have their own terms: see [licenses](LICENSES.md). meant for personal use.
+the separation models are made by viperx, kimberley jensen, gabox, anvuew, frazer and becruily, and run through [python-audio-separator](https://github.com/nomadkaraoke/python-audio-separator). they are downloaded during install, not included here, and have their own terms: see [licenses](LICENSES.md). meant for personal use.

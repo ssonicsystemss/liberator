@@ -174,6 +174,28 @@ def test_export_keeps_dots_in_song_names():
         assert p.name == "a feat. b - final.wav"
 
 
+def test_split_layers_add_up_and_say_when_there_is_nothing():
+    from liberator import layers
+    x, back = _sig(), _sig(seed=5)[::-1] * 0.4
+    real = layers.run_model
+    try:
+        for kind, stem in (("lead", "vocals"), ("reverb", "noreverb")):
+            layers.run_model = lambda a, sr, m, progress=None: {"stems": {"other": back, stem: x}, "seconds": 1}
+            out, info = layers.split(x + back, 44100, kind)
+            first, rest = (out[v] for v in layers.LAYERS[kind]["versions"])
+            assert np.array_equal(first, x) and np.allclose(first + rest, x + back, atol=1e-6) and not info["note"]
+            _, info = layers.split(x, 44100, kind)
+            assert info["note"] == layers.LAYERS[kind]["missing"]
+            layers.run_model = lambda a, sr, m, progress=None: {"stems": {stem: x * 0.05}, "seconds": 1}
+            _, info = layers.split(x, 44100, kind)
+            assert info["note"] == layers.LAYERS[kind]["no_first"]
+    finally:
+        layers.run_model = real
+    dried = {"stages": [{"stage": "restore", "name": "dereverb", "accepted": True}]}
+    assert layers.source_version("reverb", dried) == "purified_vocal"
+    assert layers.source_version("lead", dried) == layers.source_version("reverb", {}) == "final_vocal"
+
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"):

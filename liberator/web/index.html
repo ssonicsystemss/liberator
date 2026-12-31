@@ -73,8 +73,23 @@
     <audio id="player" preload="auto"></audio>
   </section>
 
+  <section class="step" id="splitStep" hidden aria-labelledby="h-split">
+    <h2 id="h-split"><span class="n">5</span>split <span class="dim">(optional)</span></h2>
+    <div class="split" data-kind="lead">
+      <button class="btn">[ lead / backing ]</button>
+      <span class="dim">the lead voice in one file, harmonies and doubles in another.</span>
+      <p class="status" role="status" aria-live="polite" hidden></p>
+    </div>
+    <div class="split" data-kind="reverb">
+      <button class="btn">[ dry / reverb ]</button>
+      <span class="dim">the dry voice in one file, its reverb in another.</span>
+      <p class="status" role="status" aria-live="polite" hidden></p>
+    </div>
+    <p class="dim hint">play both files together and you get the vocal back exactly.</p>
+  </section>
+
   <section class="step" id="tuneStep" hidden aria-labelledby="h-tune">
-    <h2 id="h-tune"><span class="n">5</span>tune <span class="dim">(optional)</span></h2>
+    <h2 id="h-tune"><span class="n">6</span>tune <span class="dim">(optional)</span></h2>
     <div class="tune">
       <label for="strength">strength</label>
       <input type="range" id="strength" min="0" max="100" value="50" aria-describedby="strengthText">
@@ -91,7 +106,7 @@
   </section>
 
   <section class="step" id="exportStep" hidden aria-labelledby="h-export">
-    <h2 id="h-export"><span class="n">6</span>export</h2>
+    <h2 id="h-export"><span class="n">7</span>export</h2>
     <div class="row" role="radiogroup" aria-label="file format" id="fmts">
       <label class="tick"><input type="radio" name="fmt" value="wav24" checked><span class="box" aria-hidden="true"></span>wav 24-bit</label>
       <label class="tick"><input type="radio" name="fmt" value="wav16"><span class="box" aria-hidden="true"></span>wav 16-bit</label>

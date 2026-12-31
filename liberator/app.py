@@ -24,7 +24,7 @@ from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import audio_io, pipeline, tune
+from . import audio_io, layers, pipeline, tune
 from .analyze import loudness_lufs
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,12 +64,18 @@ JOBS: dict[str, dict] = {}
 RESULTS: dict[str, pipeline.Result] = {}
 PITCH: dict[str, tune.Analysis] = {}  # one pitch analysis per finished job, so turning the dial again is quick
 TUNE_LOCK = threading.Lock()
-Q: "queue.Queue[str]" = queue.Queue()
+Q: "queue.Queue[str | tuple[str, str]]" = queue.Queue()  # a job id, or (job id, layer kind) for a split after extraction
 
 
 def _worker():
     while True:
         jid = Q.get()
+        if isinstance(jid, tuple):
+            try:
+                _split(*jid)
+            finally:
+                Q.task_done()
+            continue
         job = JOBS[jid]
         job.update(status="running", started=time.time())
 
@@ -86,6 +92,28 @@ def _worker():
             job.update(status="error", message=_friendly(e), detail=traceback.format_exc(limit=3))
         finally:
             Q.task_done()
+
+
+def _split(jid: str, kind: str):
+    """Take a finished vocal apart (layers.py). Runs on the worker, because only one model fits on the card at a time."""
+    job, res = JOBS[jid], RESULTS[jid]
+    st = job["layers"][kind]
+    first_time = not (layers.MODEL_DIR / layers.LAYERS[kind]["model"]).exists()
+    st.update(status="running", message="downloading the model, once..." if first_time else "loading the model...")
+
+    def prog(p):
+        st.update(progress=round(p, 3), message="separating")
+
+    try:
+        made, info = layers.split(res.versions[layers.source_version(kind, res.report)], res.sr, kind, prog)
+        res.versions.update(made)
+        res.report.setdefault("layers", {})[kind] = info
+        job["versions"] = list(res.versions)
+        st.update(status="done", progress=1.0, message=info["note"], info=info)
+    except Exception as e:
+        offline = first_time and not (layers.MODEL_DIR / layers.LAYERS[kind]["model"]).exists()
+        st.update(status="error", message="The model for this could not be downloaded. Check your internet connection and try again."
+                  if offline else _friendly(e))
 
 
 def _friendly(e: Exception) -> str:
@@ -200,7 +228,7 @@ def get_job(jid: str):
 
 
 def _public(j, full=False):
-    keys = ["id", "name", "mode", "label", "status", "progress", "message", "versions", "tune"]
+    keys = ["id", "name", "mode", "label", "status", "progress", "message", "versions", "tune", "layers"]
     if full:
         keys += ["report"]
     return {k: j.get(k) for k in keys}
@@ -309,6 +337,21 @@ def tune_vocal(jid: str, strength: int = Form(50), key: str = Form("auto"), curv
         res.report["tune"] = info
         job.update(versions=list(res.versions), tune=info)
     return info
+
+
+@app.post("/api/jobs/{jid}/split")
+def split_vocal(jid: str, kind: str = Form(...)):
+    """Queue a split of the finished vocal: kind "lead" (lead / backing) or "reverb" (dry voice / reverb)."""
+    job = _job(jid)
+    if kind not in layers.LAYERS:
+        raise HTTPException(400, f"Unknown split {kind}")
+    if jid not in RESULTS:
+        raise HTTPException(409, "This job has not finished yet")
+    done = job.setdefault("layers", {})
+    if done.get(kind, {}).get("status") not in ("queued", "running", "done"):  # the same split twice gives the same files
+        done[kind] = {"status": "queued", "progress": 0.0, "message": "waiting for the song before it"}
+        Q.put((jid, kind))
+    return done[kind]
 
 
 @app.post("/api/jobs/{jid}/export")
