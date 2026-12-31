@@ -6,7 +6,7 @@ const VERSION_LABELS = {
   original: "original", raw_vocal: "raw vocal", purified_vocal: "purified", restored_vocal: "restored",
   final_vocal: "final vocal", tuned_vocal: "tuned vocal", instrumental: "instrumental",
 };
-const EXPORTABLE = ["final_vocal", "tuned_vocal", "raw_vocal", "purified_vocal", "restored_vocal", "instrumental"];
+const EXPORTABLE = ["final_vocal", "tuned_vocal", "shaped_vocal", "stacked_vocal", "layers", "raw_vocal", "purified_vocal", "restored_vocal", "instrumental"];
 const STAGES = [["analyze", "analyze"], ["core", "separate"], ["purify", "purify"], ["restore", "restore"], ["master", "master"], ["verify", "verify"]];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const clock = (sec) => { sec = Math.max(0, Math.floor(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
@@ -184,11 +184,13 @@ async function showResult(id, version = "final_vocal") {
   setStatus(`${j.name}: done. listen below, then export.`);
   $("#monitor").hidden = false;
   $("#tuneStep").hidden = false;
+  $("#shapeStep").hidden = false;
+  $("#stackStep").hidden = false;
   $("#exportStep").hidden = false;
   $("#expResult").textContent = "";
   const vs = $("#versions");
   vs.innerHTML = "";
-  const order = ["original", "raw_vocal", "purified_vocal", "restored_vocal", "final_vocal", "tuned_vocal", "instrumental"];
+  const order = ["original", "raw_vocal", "purified_vocal", "restored_vocal", "final_vocal", "tuned_vocal", "shaped_vocal", "stacked_vocal", "layers", "instrumental"];
   const avail = order.filter((v) => j.versions.includes(v) && !(["purified_vocal", "restored_vocal"].includes(v) && sameAsPrev(j.report, v)));
   for (const v of avail) {
     const b = document.createElement("button");
@@ -203,7 +205,7 @@ async function showResult(id, version = "final_vocal") {
   for (const v of EXPORTABLE.filter((x) => avail.includes(x))) {
     const l = document.createElement("label");
     l.className = "tick";
-    l.innerHTML = `<input type="checkbox" value="${v}" ${["final_vocal", "tuned_vocal", "raw_vocal", "instrumental"].includes(v) ? "checked" : ""}><span class="box" aria-hidden="true"></span>${VERSION_LABELS[v]}`;
+    l.innerHTML = `<input type="checkbox" value="${v}" ${!["purified_vocal", "restored_vocal"].includes(v) ? "checked" : ""}><span class="box" aria-hidden="true"></span>${VERSION_LABELS[v]}`;
     st.appendChild(l);
   }
   renderReport(j.report);
@@ -216,6 +218,7 @@ async function showResult(id, version = "final_vocal") {
     showClip();
   }
   renderTune(j.tune);
+  renderVoice(j);  // voice.js
   selectVersion(version);
 }
 function sameAsPrev(report, v) {

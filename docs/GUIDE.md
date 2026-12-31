@@ -15,7 +15,9 @@ LIBERATOR+ turns a finished song into a clean, isolated vocal you can drop strai
 5. Preview: switch between *Original mix*, *Raw vocal*, *Final vocal* and *Instrumental*. By default the vocal keeps its original level, so it sits exactly right against the instrumental. Leave **Match loudness** ticked when comparing, so a louder version doesn't fool your ears. Click or drag in the preview to move around; arrow keys jump 5 seconds, or 0.1 with Shift.
 6. Cut (optional): press **start here** and **end here**, or Shift-drag in the preview, then **save clip**. It saves the version you're listening to.
 7. Tune (optional): set the **strength** from subtle to robotic and press **autotune**. The key is found for you; pick another if it's wrong. With a clip marked, the slider sets only that part. You can also draw the strength as a line over the whole song. The untuned vocal is always kept.
-8. Export: choose WAV 24-bit (default), 16-bit, 32-bit float or FLAC, tick the versions you want and press **Export**. Files land on your Desktop in `LIBERATOR+\<song> (<mode>)\`, together with a processing report. **[ open folder ]** opens it.
+8. Shape (optional): slide left for a deeper voice, right for a brighter one, then press **shape**. The notes stay the same.
+9. Doubles and harmonies (optional): tick the layers you want, set their level and press **stack**. Every layer is the same vocal, moved; nothing is sung by a machine. Harmonies follow the key from step 7. You get the vocal with its layers, and the layers alone for your own mix. **start from** picks which vocal to build on.
+10. Export: choose WAV 24-bit (default), 16-bit, 32-bit float or FLAC, tick the versions you want and press **Export**. Files land on your Desktop in `LIBERATOR+\<song> (<mode>)\`, together with a processing report. **[ open folder ]** opens it.
 
 Exports keep the song's sample rate and exact length, so they line up at bar one with the original in your DAW.
 

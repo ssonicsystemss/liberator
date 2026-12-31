@@ -25,6 +25,7 @@ Every arrow keeps `[2, n_samples]` float32 at the **source sample rate and exact
 | `restore.py` | Subtractive model restoration (de-reverb, de-noise) with parallel blend | Generative/vocoder methods excluded by rule. |
 | `master.py` | adaptive high-pass (pYIN lowest f0), resonance cut-only EQ, adaptive de-esser, conditional gentle compression, pure-gain loudness with true-peak ceiling | All zero-phase/STFT, zero latency. |
 | `tune.py` | Autotune: pYIN pitch track, key and tuning detection, TD-PSOLA, strength as one value or a line over time. | Runs on request after extraction, on the CPU. Makes `tuned_vocal`; never changes `final_vocal`. |
+| `voice.py`, `voice_api.py` | Voice shape: spectral envelope (true envelope) stretched along frequency, applied as a zero-phase gain. Doubles: copies with drifting delay. Harmonies: PSOLA by scale steps of the key. | Same rules as `tune.py`, no new dependencies. Makes `shaped_vocal`, `layers` and `stacked_vocal`. |
 | `verify.py` | Reference-free proxies and accept/reject rule, level-matched | Validity of proxies measured in Exp 3/4. |
 | `metrics.py` | uSDR, SI-SDR, mel-domain bleed/missing, proxies | Lab and VERIFY. |
 | `pipeline.py` | Mode configs, controller, export, JSON report | Modes are data, defined by benchmarks. |
