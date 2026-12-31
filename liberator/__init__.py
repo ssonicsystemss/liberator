@@ -1,2 +1,2 @@
-"""LIBERATOR by sonicsystems — Free the voice."""
-__version__ = "0.4.0"
+"""LIBERATOR+ by sonicsystems: LIBERATOR's vocal extraction, plus tools for the vocal."""
+__version__ = "1.0.0"

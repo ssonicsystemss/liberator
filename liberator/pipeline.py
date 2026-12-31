@@ -222,8 +222,8 @@ def export(res: Result, out_dir: str | Path, base: str, fmt: str = "wav24",
         peak = float(np.max(np.abs(a)))
         if peak > 1.0 and not fmt.endswith("f"):
             res.report.setdefault("export_warnings", []).append(f"{w}: peak {peak:.3f} > 0 dBFS clipped in integer format; use wav32f")
-        paths.append(audio_io.save(out / f"{base} - LIBERATOR {w}", a, res.sr, fmt))
-    rp = out / f"{base} - LIBERATOR report.json"
+        paths.append(audio_io.save(out / f"{base} - LIBERATOR+ {w}", a, res.sr, fmt))
+    rp = out / f"{base} - LIBERATOR+ report.json"
     rp.write_text(json.dumps(res.report, indent=1, default=_json_default))
     paths.append(rp)
     return paths

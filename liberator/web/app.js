@@ -1,19 +1,19 @@
 "use strict";
 const $ = (s) => document.querySelector(s);
-const state = { files: [], mode: "STUDIO", jobs: [], current: null, shown: null, version: "final_vocal", vis: {}, poll: null, started: {} };
+const state = { files: [], mode: "STUDIO", jobs: [], current: null, shown: null, version: "final_vocal", vis: {}, rev: 0, clip: null, stopAt: null, line: { base: 50, pts: [] }, undo: [], editing: null, poll: null, started: {} };
 
 const VERSION_LABELS = {
   original: "original", raw_vocal: "raw vocal", purified_vocal: "purified", restored_vocal: "restored",
-  final_vocal: "final vocal", instrumental: "instrumental",
+  final_vocal: "final vocal", tuned_vocal: "tuned vocal", instrumental: "instrumental",
 };
-const EXPORTABLE = ["final_vocal", "raw_vocal", "purified_vocal", "restored_vocal", "instrumental"];
+const EXPORTABLE = ["final_vocal", "tuned_vocal", "raw_vocal", "purified_vocal", "restored_vocal", "instrumental"];
 const STAGES = [["analyze", "analyze"], ["core", "separate"], ["purify", "purify"], ["restore", "restore"], ["master", "master"], ["verify", "verify"]];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const clock = (sec) => { sec = Math.max(0, Math.floor(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
 
 // ---------- mode + options ----------
 async function loadModes() {
-  const { modes, options, device } = await (await fetch("/api/modes")).json();
+  const { modes, options, keys, device } = await (await fetch("/api/modes")).json();
   if (device && !device.gpu) {
     const note = $("#deviceNote");
     note.textContent = `${device.reason || "no nvidia graphics card found"}, so this runs on the processor: same sound, much slower. `
@@ -30,6 +30,7 @@ async function loadModes() {
     l.querySelector("input").addEventListener("change", () => (state.mode = name));
     box.appendChild(l);
   }
+  for (const k of ["auto", ...keys]) $("#key").add(new Option(k === "chromatic" ? "every note (no key)" : k, k));
   const ob = $("#opts");
   for (const [key, text] of Object.entries(options)) {
     const [title, ...rest] = text.split(": ");
@@ -176,18 +177,19 @@ function renderQueue() {
 }
 
 // ---------- results ----------
-async function showResult(id) {
+async function showResult(id, version = "final_vocal") {
   const j = await (await fetch(`/api/jobs/${id}`)).json();
   state.shown = id;
   renderDone(j.report);
   setStatus(`${j.name}: done. listen below, then export.`);
   $("#monitor").hidden = false;
+  $("#tuneStep").hidden = false;
   $("#exportStep").hidden = false;
   $("#expResult").textContent = "";
   const vs = $("#versions");
   vs.innerHTML = "";
-  const order = ["original", "raw_vocal", "purified_vocal", "restored_vocal", "final_vocal", "instrumental"];
-  const avail = order.filter((v) => j.versions.includes(v) && !(v !== "raw_vocal" && v !== "final_vocal" && v.endsWith("_vocal") && sameAsPrev(j.report, v)));
+  const order = ["original", "raw_vocal", "purified_vocal", "restored_vocal", "final_vocal", "tuned_vocal", "instrumental"];
+  const avail = order.filter((v) => j.versions.includes(v) && !(["purified_vocal", "restored_vocal"].includes(v) && sameAsPrev(j.report, v)));
   for (const v of avail) {
     const b = document.createElement("button");
     b.setAttribute("role", "tab");
@@ -201,12 +203,20 @@ async function showResult(id) {
   for (const v of EXPORTABLE.filter((x) => avail.includes(x))) {
     const l = document.createElement("label");
     l.className = "tick";
-    l.innerHTML = `<input type="checkbox" value="${v}" ${["final_vocal", "raw_vocal", "instrumental"].includes(v) ? "checked" : ""}><span class="box" aria-hidden="true"></span>${VERSION_LABELS[v]}`;
+    l.innerHTML = `<input type="checkbox" value="${v}" ${["final_vocal", "tuned_vocal", "raw_vocal", "instrumental"].includes(v) ? "checked" : ""}><span class="box" aria-hidden="true"></span>${VERSION_LABELS[v]}`;
     st.appendChild(l);
   }
   renderReport(j.report);
   state.vis = {};
-  selectVersion("final_vocal");
+  if (state.editFor !== id) {  // another song: its own clip and strength line
+    Object.assign(state, { editFor: id, clip: null, stopAt: null, undo: [], editing: null,
+      line: { base: j.tune?.strength ?? 50, pts: j.tune?.curve || [] } });
+    $("#laneUndo").disabled = true;
+    $("#clipResult").textContent = "";
+    showClip();
+  }
+  renderTune(j.tune);
+  selectVersion(version);
 }
 function sameAsPrev(report, v) {
   const stage = v === "purified_vocal" ? "purify" : "restore";
@@ -218,7 +228,7 @@ async function selectVersion(v) {
   document.querySelectorAll("#versions button").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === v));
   const p = $("#player");
   const t = p.currentTime || 0, playing = !p.paused;
-  p.src = `/api/jobs/${state.current}/audio/${v}?match=${$("#match").checked ? 1 : 0}`;
+  p.src = `/api/jobs/${state.current}/audio/${v}?match=${$("#match").checked ? 1 : 0}&r=${state.rev}`;
   p.addEventListener("loadedmetadata", () => { p.currentTime = Math.min(t, p.duration || 0); if (playing) p.play(); }, { once: true });
   if (!state.vis[v]) {
     const w = Math.max($("#spec").clientWidth, 900);  // never request a thumbnail if layout isn't ready yet
@@ -260,23 +270,268 @@ function draw(vis) {
 }
 
 const player = $("#player");
-$("#play").addEventListener("click", () => (player.paused ? player.play() : player.pause()));
+$("#play").addEventListener("click", () => { state.stopAt = null; (player.paused ? player.play() : player.pause()); });
 player.addEventListener("play", () => ($("#play").textContent = "[ pause ]"));
 player.addEventListener("pause", () => ($("#play").textContent = "[ play ]"));
-player.addEventListener("timeupdate", () => {
-  const f = player.duration ? player.currentTime / player.duration : 0;
-  $("#playhead").style.left = `${f * 100}%`;
-  $("#time").textContent = `${clock(player.currentTime)} / ${clock(player.duration || 0)}`;
+const scope = $(".scope");
+let edgeFrom = null;
+let dragTo = null;  // seconds under the pointer while dragging; the song jumps there on release
+function showPosition() {
+  const t = dragTo ?? player.currentTime, d = player.duration || 0;
+  $("#playhead").style.left = `${d ? (t / d) * 100 : 0}%`;
+  $("#time").textContent = `${clock(t)} / ${clock(d)}`;
+  scope.setAttribute("aria-valuemax", Math.floor(d));
+  scope.setAttribute("aria-valuenow", Math.floor(t));
+  scope.setAttribute("aria-valuetext", `${clock(t)} of ${clock(d)}`);
+  if (state.stopAt !== null && player.currentTime >= state.stopAt) { state.stopAt = null; player.pause(); }
+  drawLane();
+}
+for (const ev of ["timeupdate", "seeked", "loadedmetadata"]) player.addEventListener(ev, showPosition);
+(function follow() { if (!player.paused) showPosition(); requestAnimationFrame(follow); })();  // smooth line while playing
+const seek = (t) => { state.stopAt = null; if (player.duration) { player.currentTime = Math.min(Math.max(0, t), player.duration); showPosition(); } };
+const timeAt = (e) => {
+  const r = scope.getBoundingClientRect();
+  return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * player.duration;
+};
+scope.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || !player.duration) return;
+  scope.setPointerCapture(e.pointerId);
+  const edge = e.target.dataset.edge;
+  if (edge || e.shiftKey) {  // edgeFrom: the end of the clip that stays put
+    edgeFrom = edge ? (edge === "start" ? state.clip.end : state.clip.start) : timeAt(e);
+    return;
+  }
+  dragTo = timeAt(e);
+  showPosition();
 });
-$(".scope").addEventListener("click", (e) => {
-  const r = e.currentTarget.getBoundingClientRect();
-  if (player.duration) player.currentTime = ((e.clientX - r.left) / r.width) * player.duration;
+scope.addEventListener("pointermove", (e) => { if (edgeFrom !== null) setClip(edgeFrom, timeAt(e)); else if (dragTo !== null) { dragTo = timeAt(e); showPosition(); } });
+scope.addEventListener("pointerup", () => { edgeFrom = null; if (dragTo !== null) { const t = dragTo; dragTo = null; seek(t); } });
+scope.addEventListener("pointercancel", () => { edgeFrom = dragTo = null; showPosition(); });
+scope.addEventListener("keydown", (e) => {
+  const step = e.shiftKey ? 0.1 : 5;
+  const to = { ArrowLeft: player.currentTime - step, ArrowRight: player.currentTime + step, Home: 0, End: player.duration }[e.key];
+  if (to !== undefined) { e.preventDefault(); seek(to); }
 });
 window.addEventListener("keydown", (e) => {
   if (e.code === "Space" && !["INPUT", "SELECT", "BUTTON", "SUMMARY"].includes(document.activeElement.tagName) && !$("#monitor").hidden) {
     e.preventDefault(); player.paused ? player.play() : player.pause();
   }
 });
+
+// ---------- tune ----------
+const EDGE = 0.05;  // seconds a clip's strength takes to ramp in and out
+const lane = $("#lane");
+function valueAt(line, t) {
+  const p = line.pts;
+  if (!p.length) return line.base;
+  if (t <= p[0][0]) return p[0][1];
+  for (let i = 1; i < p.length; i++) if (t <= p[i][0]) {
+    const [a, u] = p[i - 1], [b, v] = p[i];
+    return b === a ? v : u + ((v - u) * (t - a)) / (b - a);
+  }
+  return p.at(-1)[1];
+}
+// the line as points, with one at each end of the song
+const points = (line) => (line.pts.length ? line.pts.map((p) => [...p]) : [[0, line.base], [player.duration, line.base]]);
+function withClip(line, c, v) {
+  const a = Math.max(0, c.start - EDGE), b = Math.min(player.duration, c.end + EDGE);
+  const pts = points(line).filter(([t]) => t < a || t > b);
+  pts.push([a, a > 0 ? valueAt(line, a) : v], [c.start, v], [c.end, v], [b, b < player.duration ? valueAt(line, b) : v]);
+  return { base: line.base, pts: pts.sort((x, y) => x[0] - y[0]) };
+}
+// An edit starts from a copy of the line and ends in commitLine(), so one drag is one undo.
+function editLine(change) {
+  state.editing = state.editing || state.line;
+  state.line = change(state.editing);
+  $("#laneUndo").disabled = false;
+  drawLane();
+}
+function commitLine() {
+  if (state.editing) { state.undo.push(state.editing); state.editing = null; }
+}
+$("#laneUndo").addEventListener("click", () => {
+  commitLine();
+  if (state.undo.length) state.line = state.undo.pop();
+  $("#laneUndo").disabled = !state.undo.length;
+  showStrength();
+});
+function strengthText() {
+  const s = +$("#strength").value;
+  $("#strengthText").textContent = `${s} ${s === 0 ? "off" : s < 40 ? "subtle" : s < 80 ? "clear" : "robotic"}`;
+}
+function showStrength() {
+  const c = state.clip;
+  if (c) $("#strength").value = Math.round(valueAt(state.line, (c.start + c.end) / 2));
+  else if (!state.line.pts.length) $("#strength").value = state.line.base;
+  $("#laneNote").textContent = c ? "the slider sets the marked clip only." : "the slider sets the whole song. mark a clip above to set just that part,";
+  strengthText();
+  drawLane();
+}
+$("#strength").addEventListener("input", () => {
+  const v = +$("#strength").value;
+  strengthText();
+  editLine((line) => (state.clip ? withClip(line, state.clip, v) : { base: v, pts: [] }));
+});
+$("#strength").addEventListener("change", commitLine);
+
+function drawLane() {
+  if (!lane.clientWidth) return;
+  const k = devicePixelRatio, d = player.duration || 1;
+  const w = lane.clientWidth * k, h = 90 * k, pad = 8 * k;
+  if (lane.width !== Math.round(w)) lane.width = Math.round(w);
+  if (lane.height !== Math.round(h)) lane.height = Math.round(h);
+  const c = lane.getContext("2d"), X = (t) => (t / d) * w, Y = (s) => h - pad - (s / 100) * (h - 2 * pad);
+  c.fillStyle = "#000"; c.fillRect(0, 0, w, h);
+  if (state.clip) { c.fillStyle = "#2a2a2a"; c.fillRect(X(state.clip.start), 0, Math.max(k, X(state.clip.end - state.clip.start)), h); }
+  const p = points(state.line);
+  c.strokeStyle = "#fff"; c.lineWidth = 1.5 * k;
+  c.beginPath();
+  c.moveTo(0, Y(p[0][1]));
+  for (const [t, s] of p) c.lineTo(X(t), Y(s));
+  c.lineTo(w, Y(p.at(-1)[1]));
+  c.stroke();
+  c.fillStyle = "#fff";
+  if (state.line.pts.length) for (const [t, s] of p) c.fillRect(X(t) - 3 * k, Y(s) - 3 * k, 6 * k, 6 * k);
+  c.fillStyle = "#8a8a8a";
+  c.font = `${11 * k}px "Courier New", monospace`;
+  c.fillText("robotic", 4 * k, 12 * k);
+  c.fillText("off", 4 * k, h - 4 * k);
+  c.fillRect(X(dragTo ?? player.currentTime), 0, k, h);
+}
+let held = -1;  // index of the point being dragged
+const laneAt = (e) => {
+  const r = lane.getBoundingClientRect(), f = (v) => Math.min(1, Math.max(0, v));
+  return [f((e.clientX - r.left) / r.width) * player.duration, Math.round(100 * f(1 - (e.clientY - r.top - 8) / (r.height - 16)))];
+};
+function nearPoint(e) {
+  const r = lane.getBoundingClientRect();
+  let best = -1, dist = 12;
+  points(state.line).forEach(([t, s], i) => {
+    const d = Math.hypot((t / player.duration) * r.width - (e.clientX - r.left), 8 + (1 - s / 100) * (r.height - 16) - (e.clientY - r.top));
+    if (d < dist) { best = i; dist = d; }
+  });
+  return best;
+}
+lane.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || !player.duration) return;
+  lane.setPointerCapture(e.pointerId);
+  commitLine();
+  held = nearPoint(e);
+  if (held < 0) {
+    const p = laneAt(e), pts = points(state.line);
+    held = pts.findIndex(([t]) => t > p[0]);
+    if (held < 0) held = pts.length;
+    editLine((line) => ({ base: line.base, pts: [...pts.slice(0, held), p, ...pts.slice(held)] }));
+    commitLine();
+  }
+});
+lane.addEventListener("pointermove", (e) => {
+  if (held < 0) return;
+  let [t, s] = laneAt(e);
+  editLine((line) => {
+    const pts = points(line), last = pts.length - 1;
+    if (held === 0 || held === last) t = pts[held][0];  // the two ends only move up and down
+    else t = Math.min(pts[held + 1][0], Math.max(pts[held - 1][0], t));
+    pts[held] = [t, s];
+    return { base: line.base, pts };
+  });
+});
+for (const ev of ["pointerup", "pointercancel"]) lane.addEventListener(ev, () => { held = -1; commitLine(); showStrength(); });
+lane.addEventListener("dblclick", (e) => {
+  const i = nearPoint(e);
+  if (i <= 0 || i >= points(state.line).length - 1) return;
+  editLine((line) => ({ base: line.base, pts: points(line).filter((_, k) => k !== i) }));
+  commitLine();
+  showStrength();
+});
+new ResizeObserver(drawLane).observe(lane);
+player.addEventListener("loadedmetadata", showClip);
+function renderTune(t) {
+  $("#keyNote").textContent = t ? `sounds like ${t.detected_key === "chromatic" ? "no clear key" : t.detected_key}` : "auto listens for it";
+  $("#tuneStatus").classList.remove("err");
+  $("#tuneStatus").textContent = t ? `tuned ${t.curve ? "along your line" : `at ${t.strength}`} to ${t.key === "chromatic" ? "every note" : t.key}. moved ${t.mean_shift_cents} cents on average. the untuned vocal is still there.` : "";
+}
+$("#tune").addEventListener("click", async () => {
+  const id = state.current, say = $("#tuneStatus"), b = $("#tune");
+  const fd = new FormData();
+  commitLine();
+  fd.append("strength", state.line.base);
+  if (state.line.pts.length) fd.append("curve", JSON.stringify(state.line.pts));
+  fd.append("key", $("#key").value);
+  b.disabled = true;
+  say.classList.remove("err");
+  say.textContent = "tuning... the first time on a song takes longest.";
+  try {
+    const r = await fetch(`/api/jobs/${id}/tune`, { method: "POST", body: fd });
+    if (!r.ok) throw new Error((await r.json()).detail);
+    state.rev++;
+    if (state.current === id) await showResult(id, "tuned_vocal");
+  } catch (e) {
+    if (state.current === id) { say.classList.add("err"); say.textContent = e.message || "tuning failed"; }
+  } finally { b.disabled = false; }
+});
+
+// ---------- clip: one marked stretch, shared by cut and tune ----------
+const fine = (t) => `${Math.floor(t / 60)}:${(Math.floor((t % 60) * 10 + 1e-6) / 10).toFixed(1).padStart(4, "0")}`;
+function setClip(a, b) {
+  const d = player.duration || 0;
+  commitLine();
+  if (a === null || !d) state.clip = null;
+  else {
+    const [start, end] = [Math.min(a, b), Math.max(a, b)].map((t) => Math.min(d, Math.max(0, t)));
+    state.clip = { start, end };
+  }
+  showClip();
+}
+function showClip() {
+  const c = state.clip, d = player.duration || 1, el = $("#clip");
+  el.hidden = $("#clipTools").hidden = !c;
+  if (c) {
+    el.style.left = `${(c.start / d) * 100}%`;
+    el.style.width = `${((c.end - c.start) / d) * 100}%`;
+    $("#clipFrom").value = fine(c.start);
+    $("#clipTo").value = fine(c.end);
+  }
+  showStrength();
+}
+$("#clipStart").addEventListener("click", () => {
+  const t = player.currentTime, c = state.clip;
+  setClip(t, c && c.end > t ? c.end : player.duration);
+});
+$("#clipEnd").addEventListener("click", () => {
+  const t = player.currentTime, c = state.clip;
+  setClip(c && c.start < t ? c.start : 0, t);
+});
+$("#clipClear").addEventListener("click", () => { setClip(null); $("#clipResult").textContent = ""; });
+$("#clipPlay").addEventListener("click", () => { seek(state.clip.start); state.stopAt = state.clip.end; player.play(); });
+for (const [id, edge] of [["#clipFrom", "start"], ["#clipTo", "end"]]) $(id).addEventListener("change", (e) => {
+  const m = e.target.value.trim().match(/^(?:(\d+):)?(\d+(?:[.,]\d+)?)$/);
+  if (!m) return showClip();  // not a time: put the old one back
+  const c = { ...state.clip, [edge]: (+m[1] || 0) * 60 + parseFloat(m[2].replace(",", ".")) };
+  setClip(c.start, c.end);
+});
+$("#clipSave").addEventListener("click", async () => {
+  const box = $("#clipResult"), b = $("#clipSave"), fd = new FormData();
+  fd.append("version", state.version);
+  fd.append("start", state.clip.start);
+  fd.append("end", state.clip.end);
+  fd.append("fmt", document.querySelector('input[name="fmt"]:checked').value);
+  b.disabled = true;
+  try {
+    const r = await fetch(`/api/jobs/${state.current}/clip`, { method: "POST", body: fd });
+    const j = await r.json();
+    box.textContent = r.ok ? `saved ${VERSION_LABELS[state.version]}, ${j.seconds} s\n  -> ${j.file}\nin ${j.folder}\n` : j.detail;
+    if (r.ok) box.append(openButton(j.folder));
+  } catch { box.textContent = "the clip could not be saved."; }
+  finally { b.disabled = false; }
+});
+function openButton(folder) {
+  const open = document.createElement("button");
+  open.className = "btn";
+  open.textContent = "[ open folder ]";
+  open.addEventListener("click", () => { const f = new FormData(); f.append("path", folder); fetch("/api/open-folder", { method: "POST", body: f }); });
+  return open;
+}
 
 // ---------- export ----------
 $("#export").addEventListener("click", async () => {
@@ -291,11 +546,7 @@ $("#export").addEventListener("click", async () => {
   const j = await r.json();
   if (!r.ok) { box.textContent = j.detail; return; }
   box.textContent = [`exported ${j.files.length} files`, ...j.files.map((f) => `  -> ${f}`), `in ${j.folder}`, ...(j.warnings || []).map((w) => `note: ${w}`), ""].join("\n");
-  const open = document.createElement("button");
-  open.className = "btn";
-  open.textContent = "[ open folder ]";
-  open.addEventListener("click", () => { const f = new FormData(); f.append("path", j.folder); fetch("/api/open-folder", { method: "POST", body: f }); });
-  box.append(open);
+  box.append(openButton(j.folder));
 });
 
 // ---------- report ----------

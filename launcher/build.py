@@ -1,4 +1,4 @@
-"""Rebuild LIBERATOR.exe and its icon: .venv\\Scripts\\python launcher\\build.py (uses the C# compiler built into Windows)."""
+"""Rebuild LIBERATOR+.exe and its icon: .venv\\Scripts\\python launcher\\build.py (uses the C# compiler built into Windows)."""
 import os
 import subprocess
 from pathlib import Path
@@ -16,6 +16,6 @@ d.rectangle((186, 62, 222, 204), fill="white")  # the typing caret from the inte
 img.save(ICO, sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])
 
 subprocess.run([str(WIN / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"), "/nologo", "/target:winexe", "/optimize",
-                f"/win32icon:{ICO}", "/r:System.Windows.Forms.dll", f"/out:{ROOT / 'LIBERATOR.exe'}",
+                f"/win32icon:{ICO}", "/r:System.Windows.Forms.dll", f"/out:{ROOT / 'LIBERATOR+.exe'}",
                 str(ROOT / "launcher" / "launcher.cs")], check=True)
-print("built", ROOT / "LIBERATOR.exe")
+print("built", ROOT / "LIBERATOR+.exe")

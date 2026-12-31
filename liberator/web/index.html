@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LIBERATOR</title>
+<title>LIBERATOR+</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <header class="top">
-  <span class="brand">LIBERATOR</span>
+  <span class="brand">LIBERATOR+</span>
   <span class="maker">sonicsystems</span>
 </header>
 
@@ -45,22 +45,53 @@
   <section class="step" id="monitor" hidden aria-labelledby="h-listen">
     <h2 id="h-listen"><span class="n">4</span>listen</h2>
     <div class="versions" id="versions" role="tablist"></div>
-    <div class="scope">
+    <div class="scope" tabindex="0" role="slider" aria-label="position in the song" aria-valuemin="0">
       <canvas id="spec" height="200"></canvas>
       <canvas id="wave" height="56"></canvas>
+      <div class="clip" id="clip" hidden><i data-edge="start"></i><i data-edge="end"></i></div>
       <div class="playhead" id="playhead"></div>
     </div>
     <div class="ruler" id="ruler" aria-hidden="true"></div>
+    <p class="dim hint">click or drag to move around. arrow keys jump 5 seconds, with shift 0.1. shift and drag marks a clip.</p>
     <div class="transport">
       <button class="btn" id="play">[ play ]</button>
       <label class="tick"><input type="checkbox" id="match" checked><span class="box" aria-hidden="true"></span>match loudness when comparing</label>
       <span class="time" id="time">0:00 / 0:00</span>
     </div>
+    <div class="cut">
+      <span>cut</span>
+      <button class="btn" id="clipStart">[ start here ]</button>
+      <button class="btn" id="clipEnd">[ end here ]</button>
+      <span id="clipTools" hidden>
+        <input type="text" id="clipFrom" aria-label="clip start" size="7"> to <input type="text" id="clipTo" aria-label="clip end" size="7">
+        <button class="btn" id="clipPlay">[ play clip ]</button>
+        <button class="btn" id="clipSave">[ save clip ]</button>
+        <button class="btn" id="clipClear">[ clear ]</button>
+      </span>
+    </div>
+    <pre class="receipt" id="clipResult" role="status" aria-live="polite"></pre>
     <audio id="player" preload="auto"></audio>
   </section>
 
+  <section class="step" id="tuneStep" hidden aria-labelledby="h-tune">
+    <h2 id="h-tune"><span class="n">5</span>tune <span class="dim">(optional)</span></h2>
+    <div class="tune">
+      <label for="strength">strength</label>
+      <input type="range" id="strength" min="0" max="100" value="50" aria-describedby="strengthText">
+      <output id="strengthText" for="strength"></output>
+      <label for="key">key</label>
+      <select id="key"></select>
+      <span class="dim" id="keyNote"></span>
+    </div>
+    <canvas id="lane" height="90" aria-hidden="true"></canvas>
+    <p class="dim hint"><span id="laneNote"></span> or draw on the line: click adds a point, drag moves it, double-click removes it.
+      <button class="btn" id="laneUndo" disabled>[ undo ]</button></p>
+    <button class="btn" id="tune">[ autotune ]</button>
+    <p class="status" id="tuneStatus" role="status" aria-live="polite"></p>
+  </section>
+
   <section class="step" id="exportStep" hidden aria-labelledby="h-export">
-    <h2 id="h-export"><span class="n">5</span>export</h2>
+    <h2 id="h-export"><span class="n">6</span>export</h2>
     <div class="row" role="radiogroup" aria-label="file format" id="fmts">
       <label class="tick"><input type="radio" name="fmt" value="wav24" checked><span class="box" aria-hidden="true"></span>wav 24-bit</label>
       <label class="tick"><input type="radio" name="fmt" value="wav16"><span class="box" aria-hidden="true"></span>wav 16-bit</label>
@@ -79,8 +110,8 @@
 </main>
 
 <footer class="foot">
-  <span>v0.4.0. runs offline; nothing leaves this machine.</span>
-  <span>exports land on your desktop, in a folder called LIBERATOR.</span>
+  <span>v1.0.0. runs offline; nothing leaves this machine.</span>
+  <span>exports land on your desktop, in a folder called LIBERATOR+.</span>
 </footer>
 <script src="/static/app.js"></script>
 </body>

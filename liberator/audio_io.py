@@ -50,7 +50,7 @@ def _to_stereo(x: np.ndarray) -> np.ndarray:
 def save(path: str | Path, audio: np.ndarray, sr: int, fmt: str = "wav24") -> Path:
     """Write audio[channels, samples]. Integer formats are clipped only if the signal exceeds full scale (reported by caller)."""
     container, subtype, ext = EXPORT_FORMATS[fmt]
-    path = Path(path).with_suffix(ext)
+    path = Path(f"{path}{ext}")  # not with_suffix: that cuts song names at their last dot ("a feat. b")
     path.parent.mkdir(parents=True, exist_ok=True)
     data = audio.T.astype(np.float32)
     if subtype != "FLOAT":
