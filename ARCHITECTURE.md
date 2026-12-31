@@ -24,6 +24,7 @@ Every arrow keeps `[2, n_samples]` float32 at the **source sample rate and exact
 | `purify.py` | gap_expander, spectral_bleed_suppress, secondary_pass | Kept only where Exp 3 shows a benefit. |
 | `restore.py` | Subtractive model restoration (de-reverb, de-noise) with parallel blend | Generative/vocoder methods excluded by rule. |
 | `master.py` | adaptive high-pass (pYIN lowest f0), resonance cut-only EQ, adaptive de-esser, conditional gentle compression, pure-gain loudness with true-peak ceiling | All zero-phase/STFT, zero latency. |
+| `layers.py` | Splits the finished vocal on request: lead / backing (karaoke model) or dry voice / reverb (de-reverb model). | The second layer is `vocal - first`, so the pair always sums to the vocal. Runs on the GPU worker queue. |
 | `tune.py` | Autotune: pYIN pitch track, key and tuning detection, TD-PSOLA, strength as one value or a line over time. | Runs on request after extraction, on the CPU. Makes `tuned_vocal`; never changes `final_vocal`. |
 | `verify.py` | Reference-free proxies and accept/reject rule, level-matched | Validity of proxies measured in Exp 3/4. |
 | `metrics.py` | uSDR, SI-SDR, mel-domain bleed/missing, proxies | Lab and VERIFY. |

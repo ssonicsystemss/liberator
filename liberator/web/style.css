@@ -154,3 +154,8 @@ h2::after { content: ""; display: block; margin-top: 6px; border-bottom: 1px sol
 .cut, #clipTools { display: flex; flex-wrap: wrap; gap: 1ch 2ch; align-items: baseline; }
 .cut { margin-top: 14px; }
 .cut input { background: var(--ink); border: 0; border-bottom: 1px solid var(--hair); text-align: center; }
+
+/* ---------- split ---------- */
+.split { margin-bottom: 10px; }
+.split .btn { margin-right: 1ch; }
+.split .status { margin: 4px 0 0; }

@@ -5,8 +5,10 @@ const state = { files: [], mode: "STUDIO", jobs: [], current: null, shown: null,
 const VERSION_LABELS = {
   original: "original", raw_vocal: "raw vocal", purified_vocal: "purified", restored_vocal: "restored",
   final_vocal: "final vocal", tuned_vocal: "tuned vocal", instrumental: "instrumental",
+  lead_vocal: "lead", backing_vocals: "backing", dry_vocal: "dry vocal", reverb_only: "reverb only",
 };
-const EXPORTABLE = ["final_vocal", "tuned_vocal", "raw_vocal", "purified_vocal", "restored_vocal", "instrumental"];
+const LAYER_VERSIONS = ["lead_vocal", "backing_vocals", "dry_vocal", "reverb_only"];
+const EXPORTABLE = ["final_vocal", "tuned_vocal", "raw_vocal", "purified_vocal", "restored_vocal", ...LAYER_VERSIONS, "instrumental"];
 const STAGES = [["analyze", "analyze"], ["core", "separate"], ["purify", "purify"], ["restore", "restore"], ["master", "master"], ["verify", "verify"]];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const clock = (sec) => { sec = Math.max(0, Math.floor(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
@@ -183,12 +185,13 @@ async function showResult(id, version = "final_vocal") {
   renderDone(j.report);
   setStatus(`${j.name}: done. listen below, then export.`);
   $("#monitor").hidden = false;
+  $("#splitStep").hidden = false;
   $("#tuneStep").hidden = false;
   $("#exportStep").hidden = false;
   $("#expResult").textContent = "";
   const vs = $("#versions");
   vs.innerHTML = "";
-  const order = ["original", "raw_vocal", "purified_vocal", "restored_vocal", "final_vocal", "tuned_vocal", "instrumental"];
+  const order = ["original", "raw_vocal", "purified_vocal", "restored_vocal", "final_vocal", ...LAYER_VERSIONS, "tuned_vocal", "instrumental"];
   const avail = order.filter((v) => j.versions.includes(v) && !(["purified_vocal", "restored_vocal"].includes(v) && sameAsPrev(j.report, v)));
   for (const v of avail) {
     const b = document.createElement("button");
@@ -203,7 +206,7 @@ async function showResult(id, version = "final_vocal") {
   for (const v of EXPORTABLE.filter((x) => avail.includes(x))) {
     const l = document.createElement("label");
     l.className = "tick";
-    l.innerHTML = `<input type="checkbox" value="${v}" ${["final_vocal", "tuned_vocal", "raw_vocal", "instrumental"].includes(v) ? "checked" : ""}><span class="box" aria-hidden="true"></span>${VERSION_LABELS[v]}`;
+    l.innerHTML = `<input type="checkbox" value="${v}" ${["final_vocal", "tuned_vocal", "raw_vocal", "instrumental", ...LAYER_VERSIONS].includes(v) ? "checked" : ""}><span class="box" aria-hidden="true"></span>${VERSION_LABELS[v]}`;
     st.appendChild(l);
   }
   renderReport(j.report);
@@ -216,6 +219,7 @@ async function showResult(id, version = "final_vocal") {
     showClip();
   }
   renderTune(j.tune);
+  watchSplits(id, j.layers || {});
   selectVersion(version);
 }
 function sameAsPrev(report, v) {
@@ -316,6 +320,52 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Space" && !["INPUT", "SELECT", "BUTTON", "SUMMARY"].includes(document.activeElement.tagName) && !$("#monitor").hidden) {
     e.preventDefault(); player.paused ? player.play() : player.pause();
   }
+});
+
+// ---------- split ----------
+const splitBox = (kind) => document.querySelector(`.split[data-kind="${kind}"]`);
+function renderSplits(all) {
+  state.layers = all;
+  for (const box of document.querySelectorAll(".split")) {
+    const s = all[box.dataset.kind], say = box.querySelector(".status");
+    const busy = s?.status === "queued" || s?.status === "running";
+    box.querySelector("button").disabled = busy || s?.status === "done";
+    say.hidden = !s;
+    say.classList.toggle("err", s?.status === "error");
+    if (!s) continue;
+    say.textContent = s.status === "done" ? `done. ${s.message || "both are in the list above, ready to play and export."}`
+      : s.status === "running" && s.progress ? `${bar(s.progress)} ${s.message}` : s.message;
+  }
+}
+// Follows the running splits of one song until they end or another song is shown.
+let splitWatch = 0;
+async function watchSplits(id, all) {
+  const me = ++splitWatch;
+  renderSplits(all);
+  while (Object.values(all).some((s) => s.status === "queued" || s.status === "running")) {
+    await new Promise((r) => setTimeout(r, 700));
+    if (me !== splitWatch || state.current !== id) return;
+    let j;
+    try { j = await (await fetch(`/api/jobs/${id}`)).json(); } catch { continue; }
+    if (me !== splitWatch || state.current !== id) return;
+    const ended = Object.keys(j.layers).find((k) => j.layers[k].status === "done" && all[k]?.status !== "done");
+    all = j.layers;
+    renderSplits(all);
+    if (ended) return showResult(id, player.paused ? all[ended].info.versions[0] : state.version);
+  }
+}
+for (const box of document.querySelectorAll(".split")) box.querySelector("button").addEventListener("click", async () => {
+  const id = state.current, kind = box.dataset.kind, fd = new FormData();
+  fd.append("kind", kind);
+  box.querySelector("button").disabled = true;
+  try {
+    const r = await fetch(`/api/jobs/${id}/split`, { method: "POST", body: fd });
+    const j = await r.json();
+    if (state.current !== id) return;
+    if (!r.ok) throw new Error(j.detail);
+    const now = await (await fetch(`/api/jobs/${id}`)).json();
+    if (state.current === id) watchSplits(id, now.layers);
+  } catch (e) { if (state.current === id) renderSplits({ ...state.layers, [kind]: { status: "error", message: e.message || "the split could not start." } }); }
 });
 
 // ---------- tune ----------

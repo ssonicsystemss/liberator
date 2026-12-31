@@ -31,6 +31,7 @@ Owner decision (2026-11-25): LIBERATOR is for personal/studio use only. Non-comm
 | UVR-MDX-NET-Voc_FT.onnx | UVR team | unverified | " |
 | htdemucs_ft (4 × .th) | Meta (Défossez et al.) | MIT (Demucs repo) | well known |
 | dereverb_mel_band_roformer_less_aggressive_anvuew_sdr_18.8050.ckpt | anvuew | unverified | " |
+| bs_roformer_karaoke_frazer_becruily.ckpt | frazer, becruily | unverified | " |
 | denoise_mel_band_roformer_aufr33_sdr_27.9959.ckpt | aufr33 | unverified | " |
 | (not installed) Sucial De-Reverb-Echo MBR | Sucial | CC BY-NC-SA 4.0 | verified via HF README, 2026-11-25 |
 

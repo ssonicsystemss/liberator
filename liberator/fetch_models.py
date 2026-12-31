@@ -12,6 +12,8 @@ def required_models() -> list[str]:
         ms += [s.split(":", 1)[1] for s in cfg.get("purify", []) + cfg.get("restore", []) if ":" in s]
     from .pipeline import CUSTOM_OPTIONS
     ms += [v.split(":", 1)[1] for v in CUSTOM_OPTIONS.values() if isinstance(v, str) and ":" in v]
+    from . import layers
+    ms += layers.models()
     return sorted(set(ms))
 
 
