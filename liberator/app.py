@@ -24,7 +24,7 @@ from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import audio_io, pipeline, tune
+from . import audio_io, pipeline, tune, voice_api
 from .analyze import loudness_lufs
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -104,7 +104,7 @@ threading.Thread(target=_worker, daemon=True).start()
 def index():
     # Version the asset URLs by file time so a normal reload always picks up interface changes.
     html = (WEB / "index.html").read_text(encoding="utf-8")
-    for name in ("style.css", "app.js"):
+    for name in ("style.css", "app.js", "voice.js"):
         html = html.replace(f"/static/{name}\"", f"/static/{name}?v={int((WEB / name).stat().st_mtime)}\"")
     return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
@@ -200,7 +200,7 @@ def get_job(jid: str):
 
 
 def _public(j, full=False):
-    keys = ["id", "name", "mode", "label", "status", "progress", "message", "versions", "tune"]
+    keys = ["id", "name", "mode", "label", "status", "progress", "message", "versions", "tune", "shape", "harmonies"]
     if full:
         keys += ["report"]
     return {k: j.get(k) for k in keys}
@@ -283,6 +283,14 @@ def visual(jid: str, version: str, width: int = 900):
     return JSONResponse({"peaks": peaks, "spec": D.tolist(), "duration": n / res.sr})
 
 
+def _pitch(jid) -> tune.Analysis:
+    """Pitch of the final vocal. Slow the first time; call it holding TUNE_LOCK."""
+    if jid not in PITCH:
+        res, vocal = _version(jid, "final_vocal")
+        PITCH[jid] = tune.analyse(vocal, res.versions["instrumental"], res.sr)
+    return PITCH[jid]
+
+
 @app.post("/api/jobs/{jid}/tune")
 def tune_vocal(jid: str, strength: int = Form(50), key: str = Form("auto"), curve: str = Form("")):
     """Autotune the final vocal into its own version. The untuned versions are never changed.
@@ -298,9 +306,7 @@ def tune_vocal(jid: str, strength: int = Form(50), key: str = Form("auto"), curv
     if key != "auto" and key not in tune.KEYS:
         raise HTTPException(400, f"Unknown key {key}")
     with TUNE_LOCK:
-        if jid not in PITCH:
-            PITCH[jid] = tune.analyse(vocal, res.versions["instrumental"], res.sr)
-        an = PITCH[jid]
+        an = _pitch(jid)
         if not an.segments:
             raise HTTPException(422, "No sung notes were found in this vocal")
         tuned, info = tune.apply(vocal, res.sr, an, strength, key, points)
@@ -309,6 +315,9 @@ def tune_vocal(jid: str, strength: int = Form(50), key: str = Form("auto"), curv
         res.report["tune"] = info
         job.update(versions=list(res.versions), tune=info)
     return info
+
+
+app.include_router(voice_api.router(_job, _version, _pitch, TUNE_LOCK))
 
 
 @app.post("/api/jobs/{jid}/export")

@@ -90,8 +90,37 @@
     <p class="status" id="tuneStatus" role="status" aria-live="polite"></p>
   </section>
 
+  <section class="step" id="shapeStep" hidden aria-labelledby="h-shape">
+    <h2 id="h-shape"><span class="n">6</span>shape <span class="dim">(optional)</span></h2>
+    <div class="tune">
+      <label for="shape">voice</label>
+      <input type="range" id="shape" min="-100" max="100" value="0" aria-describedby="shapeText">
+      <output id="shapeText" for="shape"></output>
+      <label for="shapeFrom">start from</label>
+      <select id="shapeFrom"></select>
+    </div>
+    <p class="dim hint">left is deeper, right is brighter. the notes stay the same. double-click the slider for 0.</p>
+    <button class="btn" id="makeShape">[ shape ]</button>
+    <p class="status" id="shapeStatus" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="step" id="stackStep" hidden aria-labelledby="h-stack">
+    <h2 id="h-stack"><span class="n">7</span>doubles + harmonies <span class="dim">(optional)</span></h2>
+    <div class="row" role="group" aria-label="layers" id="layers"></div>
+    <div class="tune">
+      <label for="level">level</label>
+      <input type="range" id="level" min="1" max="100" value="50" aria-describedby="levelText">
+      <output id="levelText" for="level"></output>
+      <label for="stackFrom">start from</label>
+      <select id="stackFrom"></select>
+    </div>
+    <p class="dim hint">every layer is this same voice, moved. harmonies follow the key set in step 5.</p>
+    <button class="btn" id="makeStack">[ stack ]</button>
+    <p class="status" id="stackStatus" role="status" aria-live="polite"></p>
+  </section>
+
   <section class="step" id="exportStep" hidden aria-labelledby="h-export">
-    <h2 id="h-export"><span class="n">6</span>export</h2>
+    <h2 id="h-export"><span class="n">8</span>export</h2>
     <div class="row" role="radiogroup" aria-label="file format" id="fmts">
       <label class="tick"><input type="radio" name="fmt" value="wav24" checked><span class="box" aria-hidden="true"></span>wav 24-bit</label>
       <label class="tick"><input type="radio" name="fmt" value="wav16"><span class="box" aria-hidden="true"></span>wav 16-bit</label>
@@ -114,5 +143,6 @@
   <span>exports land on your desktop, in a folder called LIBERATOR+.</span>
 </footer>
 <script src="/static/app.js"></script>
+<script src="/static/voice.js"></script>
 </body>
 </html>
